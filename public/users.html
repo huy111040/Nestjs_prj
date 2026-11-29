@@ -1,0 +1,132 @@
+<!--
+ * Trang người dùng: danh sách tài khoản, bộ lọc vai trò và form thêm/sửa.
+ -->
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Người dùng · ERP Tạp hoá</title>
+    <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="/assets/css/main.css" />
+    <script src="/assets/js/boot.js"></script>
+  </head>
+  <body data-page="users">
+    <aside class="erp-sidebar" id="erp-sidebar"></aside>
+    <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
+    <div class="erp-main">
+      <header class="erp-topbar" id="erp-topbar"></header>
+      <main class="erp-content">
+        <div class="erp-page-header">
+          <div>
+            <h1>Người dùng</h1>
+            <p>Tài khoản, vai trò và địa điểm làm việc.</p>
+          </div>
+          <div class="erp-page-header__actions">
+            <button class="btn btn-primary" id="user-create" type="button">
+              <span data-erp-icon="plus"></span>Thêm người dùng
+            </button>
+          </div>
+        </div>
+
+        <div class="erp-card">
+          <div class="erp-toolbar">
+            <div class="erp-search flex-grow-1">
+              <span data-erp-icon="search"></span>
+              <input class="form-control" id="user-search" placeholder="Tìm tên đăng nhập hoặc họ tên…" />
+            </div>
+            <select class="form-select" id="user-role" style="max-width: 240px">
+              <option value="">Tất cả vai trò</option>
+              <option value="ADMIN">Quản trị viên</option>
+              <option value="WAREHOUSE_MANAGER">Quản lý kho</option>
+              <option value="STORE_MANAGER">Quản lý cửa hàng</option>
+              <option value="STORE_STAFF">Nhân viên cửa hàng</option>
+            </select>
+          </div>
+          <div class="erp-table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Tài khoản</th>
+                  <th>Họ tên</th>
+                  <th>Vai trò</th>
+                  <th>Địa điểm</th>
+                  <th>Trạng thái</th>
+                  <th class="text-end">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="user-rows">
+                <tr>
+                  <td colspan="6"><div class="erp-loading"><span>Đang tải…</span></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="erp-pagination" id="user-pagination"></div>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal fade" id="user-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <form id="user-form">
+            <input type="hidden" name="id" />
+            <div class="modal-header">
+              <h5 class="modal-title"><span data-erp-icon="users-round"></span>Người dùng</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label" for="user-username">Tên đăng nhập *</label>
+                  <input class="form-control" id="user-username" name="username" minlength="3" maxlength="50" required />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="user-fullname">Họ tên *</label>
+                  <input class="form-control" id="user-fullname" name="fullName" minlength="2" maxlength="100" required />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="user-password">
+                    Mật khẩu <span id="password-hint" class="text-secondary fw-normal">(tối thiểu 6 ký tự)</span>
+                  </label>
+                  <input class="form-control" id="user-password" name="password" type="password" minlength="6" maxlength="72" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="user-modal-role">Vai trò *</label>
+                  <select class="form-select" id="user-modal-role" name="role" required>
+                    <option value="ADMIN">Quản trị viên</option>
+                    <option value="WAREHOUSE_MANAGER">Quản lý kho</option>
+                    <option value="STORE_MANAGER">Quản lý cửa hàng</option>
+                    <option value="STORE_STAFF">Nhân viên cửa hàng</option>
+                  </select>
+                </div>
+                <div class="col-md-8">
+                  <label class="form-label" for="user-location">Kho/cửa hàng</label>
+                  <select class="form-select" id="user-location" name="locationId">
+                    <option value="">Không gán địa điểm</option>
+                  </select>
+                  <div class="form-text" id="location-hint"></div>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                  <div class="form-check mb-2">
+                    <input class="form-check-input" id="user-active" name="isActive" type="checkbox" checked />
+                    <label class="form-check-label" for="user-active">Đang hoạt động</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-light" type="button" data-bs-dismiss="modal">Huỷ</button>
+              <button class="btn btn-primary" type="submit"><span data-erp-icon="check"></span>Lưu người dùng</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/assets/js/pages/users.js"></script>
+  </body>
+</html>

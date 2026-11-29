@@ -1,0 +1,133 @@
+<!--
+ * Trang sản phẩm: danh sách SKU, bộ lọc và form thêm/sửa kèm quy đổi ĐVT.
+ -->
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sản phẩm · ERP Tạp hoá</title>
+    <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="/assets/css/main.css" />
+    <script src="/assets/js/boot.js"></script>
+  </head>
+  <body data-page="products">
+    <aside class="erp-sidebar" id="erp-sidebar"></aside>
+    <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
+    <div class="erp-main">
+      <header class="erp-topbar" id="erp-topbar"></header>
+      <main class="erp-content">
+        <div class="erp-page-header">
+          <div>
+            <h1>Sản phẩm</h1>
+            <p>Danh mục SKU, nhóm hàng và quy đổi đơn vị tính.</p>
+          </div>
+          <div class="erp-page-header__actions">
+            <button class="btn btn-primary d-none" id="product-create" type="button">
+              <span data-erp-icon="plus"></span>Thêm sản phẩm
+            </button>
+          </div>
+        </div>
+
+        <div class="erp-card">
+          <div class="erp-toolbar">
+            <div class="erp-search flex-grow-1">
+              <span data-erp-icon="search"></span>
+              <input class="form-control" id="product-search" placeholder="Tìm mã SKU hoặc tên sản phẩm…" />
+            </div>
+            <select class="form-select" id="product-category" style="max-width: 220px">
+              <option value="">Tất cả nhóm hàng</option>
+            </select>
+            <select class="form-select" id="product-active" style="max-width: 168px">
+              <option value="">Tất cả trạng thái</option>
+              <option value="true">Đang hoạt động</option>
+              <option value="false">Ngừng hoạt động</option>
+            </select>
+          </div>
+          <div class="erp-table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Mã SKU</th>
+                  <th>Tên sản phẩm</th>
+                  <th>Nhóm hàng</th>
+                  <th>ĐVT cơ bản</th>
+                  <th>Đơn vị / giá</th>
+                  <th>Trạng thái</th>
+                  <th class="text-end" id="product-action-head">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="product-rows">
+                <tr>
+                  <td colspan="7"><div class="erp-loading"><span>Đang tải…</span></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="erp-pagination" id="product-pagination"></div>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal fade" id="product-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <form id="product-form">
+            <input type="hidden" name="id" />
+            <div class="modal-header">
+              <h5 class="modal-title"><span data-erp-icon="package"></span>Sản phẩm</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+              <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                  <label class="form-label" for="product-sku">Mã SKU *</label>
+                  <input class="form-control" id="product-sku" name="sku" minlength="1" maxlength="30" required />
+                </div>
+                <div class="col-md-5">
+                  <label class="form-label" for="product-name">Tên sản phẩm *</label>
+                  <input class="form-control" id="product-name" name="name" minlength="2" maxlength="150" required />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="product-modal-category">Nhóm hàng *</label>
+                  <select class="form-select" id="product-modal-category" name="categoryId" required></select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="product-base-unit">ĐVT cơ bản *</label>
+                  <select class="form-select" id="product-base-unit" name="baseUnitId" required></select>
+                </div>
+                <div class="col-md-8 d-flex align-items-end">
+                  <div class="form-check mb-2">
+                    <input class="form-check-input" id="product-is-active" name="isActive" type="checkbox" checked />
+                    <label class="form-check-label" for="product-is-active">Đang hoạt động</label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-flex align-items-center mb-2">
+                <strong class="fs-6">Đơn vị tính &amp; giá</strong>
+                <button class="btn btn-outline-primary btn-sm ms-auto" id="product-unit-add" type="button">
+                  <span data-erp-icon="plus"></span>Thêm ĐVT
+                </button>
+              </div>
+              <div id="product-unit-rows"></div>
+              <div class="form-text mt-2">
+                ĐVT cơ bản phải có hệ số quy đổi <strong>1</strong>. Không được trùng đơn vị trong một sản phẩm.
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-light" type="button" data-bs-dismiss="modal">Huỷ</button>
+              <button class="btn btn-primary" type="submit">
+                <span data-erp-icon="check"></span>Lưu sản phẩm
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/assets/js/pages/products.js"></script>
+  </body>
+</html>

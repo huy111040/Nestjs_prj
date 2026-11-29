@@ -1,0 +1,90 @@
+/**
+ * Module gốc của ứng dụng ERP.
+ *
+ * Nạp cấu hình và kiểm tra .env, kết nối MySQL qua TypeORM, đăng ký Winston,
+ * gắn 13 module nghiệp vụ, đăng ký JwtAuthGuard + RolesGuard làm guard toàn cục
+ * và áp LoggerMiddleware cho mọi route.
+ */
+
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { WinstonModule } from 'nest-winston';
+import configuration from './config/configuration';
+import { validateEnv } from './config/env.validation';
+import { entities } from './entities';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
+import { winstonConfig } from './logger/winston.logger';
+import { LoggerMiddleware } from './middleware/logger.middleware';
+import { AuthModule } from './modules/auth/auth.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { DeliveriesModule } from './modules/deliveries/deliveries.module';
+import { InventoriesModule } from './modules/inventories/inventories.module';
+import { LocationsModule } from './modules/locations/locations.module';
+import { ProductsModule } from './modules/products/products.module';
+import { RequisitionsModule } from './modules/requisitions/requisitions.module';
+import { ReturnsModule } from './modules/returns/returns.module';
+import { SalesModule } from './modules/sales/sales.module';
+import { StockImportsModule } from './modules/stock-imports/stock-imports.module';
+import { UnitsModule } from './modules/units/units.module';
+import { UsersModule } from './modules/users/users.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [configuration],
+      validate: validateEnv,
+      envFilePath: '.env',
+    }),
+    WinstonModule.forRoot(winstonConfig),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: 'mysql' as const,
+        host: config.get<string>('database.host'),
+        port: config.get<number>('database.port'),
+        username: config.get<string>('database.username'),
+        password: config.get<string>('database.password'),
+        database: config.get<string>('database.name'),
+        entities,
+        synchronize: true,
+        logging: false,
+        charset: 'utf8mb4',
+        timezone: '+07:00',
+      }),
+    }),
+    AuthModule,
+    UsersModule,
+    LocationsModule,
+    CategoriesModule,
+    UnitsModule,
+    ProductsModule,
+    InventoriesModule,
+    StockImportsModule,
+    RequisitionsModule,
+    DeliveriesModule,
+    ReturnsModule,
+    SalesModule,
+    DashboardModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(LoggerMiddleware)
+      .forRoutes({ path: '{*path}', method: RequestMethod.ALL });
+  }
+}

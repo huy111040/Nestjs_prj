@@ -1,0 +1,105 @@
+<!--
+ * Trang phiếu xuất kho: duyệt xuất, xác nhận nhận hàng và xuất bổ sung.
+ -->
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Phiếu xuất kho · ERP Tạp hoá</title>
+    <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="/assets/css/main.css" />
+    <script src="/assets/js/boot.js"></script>
+  </head>
+  <body data-page="deliveries">
+    <aside class="erp-sidebar" id="erp-sidebar"></aside>
+    <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
+    <div class="erp-main">
+      <header class="erp-topbar" id="erp-topbar"></header>
+      <main class="erp-content">
+        <div class="erp-page-header">
+          <div>
+            <h1>Phiếu xuất kho</h1>
+            <p>Duyệt xuất kho, cửa hàng xác nhận nhận hàng và xuất bổ sung.</p>
+          </div>
+        </div>
+
+        <div class="erp-card">
+          <div class="erp-toolbar">
+            <div class="erp-search flex-grow-1">
+              <span data-erp-icon="search"></span>
+              <input class="form-control" id="delivery-search" placeholder="Tìm mã phiếu hoặc ghi chú…" />
+            </div>
+            <select class="form-select" id="delivery-status" style="max-width: 190px">
+              <option value="">Tất cả trạng thái</option>
+              <option value="PENDING">Chờ duyệt</option>
+              <option value="APPROVED">Đã duyệt</option>
+              <option value="RECEIVED">Đã nhận</option>
+              <option value="CANCELLED">Đã huỷ</option>
+            </select>
+          </div>
+          <div class="erp-table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Mã phiếu</th>
+                  <th>Cửa hàng</th>
+                  <th>Đề nghị gốc</th>
+                  <th>Trạng thái</th>
+                  <th>Ghi chú</th>
+                  <th>Ngày tạo</th>
+                  <th class="text-end">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="delivery-rows">
+                <tr><td colspan="7"><div class="erp-loading">Đang tải…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="erp-pagination" id="delivery-pagination"></div>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal fade" id="delivery-detail-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="delivery-detail-title"><span data-erp-icon="file-text"></span>Chi tiết phiếu xuất</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+          </div>
+          <div class="modal-body" id="delivery-detail-body"></div>
+          <div class="modal-footer" id="delivery-detail-actions"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="delivery-confirm-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <form id="delivery-confirm-form">
+            <div class="modal-header">
+              <h5 class="modal-title"><span data-erp-icon="truck-delivery"></span>Xác nhận nhận hàng</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label">Ghi chú chung</label>
+                <input class="form-control" name="note" maxlength="255" />
+              </div>
+              <div id="delivery-confirm-items"></div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-light" type="button" data-bs-dismiss="modal">Huỷ</button>
+              <button class="btn btn-primary" type="submit"><span data-erp-icon="check"></span>Xác nhận đã nhận</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/assets/js/pages/deliveries.js"></script>
+  </body>
+</html>

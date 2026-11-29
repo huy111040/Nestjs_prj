@@ -1,0 +1,50 @@
+/**
+ * Bộ lọc báo cáo: khoảng ngày và cửa hàng.
+ *
+ * QueryRevenueTrendDto thêm cách gộp kỳ (ngày/tháng); QueryTopProductsDto thêm
+ * thứ tự xếp hạng (doanh thu/số lượng) và số lượng bản ghi.
+ */
+
+import { Type } from 'class-transformer';
+import {
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsOptional,
+  Max,
+  Min,
+} from 'class-validator';
+
+export class QueryDashboardDto {
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  storeId?: number;
+}
+
+export class QueryRevenueTrendDto extends QueryDashboardDto {
+  @IsOptional()
+  @IsIn(['day', 'month'])
+  groupBy?: 'day' | 'month' = 'month';
+}
+
+export class QueryTopProductsDto extends QueryDashboardDto {
+  @IsOptional()
+  @IsIn(['revenue', 'quantity'])
+  orderBy?: 'revenue' | 'quantity' = 'revenue';
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number = 10;
+}

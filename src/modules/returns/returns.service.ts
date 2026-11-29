@@ -1,0 +1,397 @@
+/**
+ * Nghiệp vụ trả hàng: tạo phiếu chưa đổi tồn kho, duyệt thì trừ tồn cửa hàng, kho
+ * xác nhận đã nhận thì cộng tồn kho trung tâm theo số thực nhận; sinh mã PT + ngày.
+ */
+
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, Like, Repository } from 'typeorm';
+import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
+import { LocationType } from '../../common/enums/location-type.enum';
+import { ReturnStatus } from '../../common/enums/return-status.enum';
+import { Role } from '../../common/enums/role.enum';
+import { toBaseQuantity } from '../../common/utils/unit-conversion';
+import { AuthUser } from '../../decorators/current-user.decorator';
+import { Location } from '../../entities/location.entity';
+import { ProductUnit } from '../../entities/product-unit.entity';
+import { Product } from '../../entities/product.entity';
+import { StockReturnItem } from '../../entities/stock-return-item.entity';
+import { StockReturn } from '../../entities/stock-return.entity';
+import { InventoriesService } from '../inventories/inventories.service';
+import { ConfirmReturnDto } from './dto/confirm-return.dto';
+import { CreateReturnDto } from './dto/create-return.dto';
+import { QueryReturnsDto } from './dto/query-returns.dto';
+import { RejectReturnDto } from './dto/reject-return.dto';
+
+@Injectable()
+export class ReturnsService {
+  constructor(
+    @InjectRepository(StockReturn)
+    private readonly returnRepository: Repository<StockReturn>,
+    @InjectRepository(StockReturnItem)
+    private readonly itemRepository: Repository<StockReturnItem>,
+    @InjectRepository(Product)
+    private readonly productRepository: Repository<Product>,
+    @InjectRepository(ProductUnit)
+    private readonly productUnitRepository: Repository<ProductUnit>,
+    @InjectRepository(Location)
+    private readonly locationRepository: Repository<Location>,
+    private readonly inventoriesService: InventoriesService,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  async findAll(query: QueryReturnsDto, user: AuthUser) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+
+    const qb = this.returnRepository
+      .createQueryBuilder('stockReturn')
+      .leftJoinAndSelect('stockReturn.store', 'store')
+      .leftJoinAndSelect('stockReturn.warehouse', 'warehouse')
+      .leftJoinAndSelect('stockReturn.items', 'item')
+      .leftJoinAndSelect('item.product', 'product')
+      .leftJoinAndSelect('product.baseUnit', 'baseUnit')
+      .leftJoinAndSelect('item.unit', 'unit')
+      .orderBy('stockReturn.id', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    if (user.role === Role.STORE_MANAGER) {
+      if (!user.locationId) {
+        throw new ForbiddenException('Tài khoản chưa được gán cửa hàng');
+      }
+      qb.andWhere('stockReturn.storeId = :storeId', {
+        storeId: user.locationId,
+      });
+    } else if (query.storeId) {
+      qb.andWhere('stockReturn.storeId = :storeId', {
+        storeId: query.storeId,
+      });
+    }
+
+    if (query.status) {
+      qb.andWhere('stockReturn.status = :status', { status: query.status });
+    }
+    if (query.reason) {
+      qb.andWhere('stockReturn.reason = :reason', { reason: query.reason });
+    }
+    if (query.from) {
+      qb.andWhere('stockReturn.createdAt >= :from', {
+        from: new Date(query.from),
+      });
+    }
+    if (query.to) {
+      qb.andWhere('stockReturn.createdAt <= :to', {
+        to: new Date(query.to),
+      });
+    }
+    if (query.search) {
+      qb.andWhere(
+        '(stockReturn.code LIKE :search OR stockReturn.note LIKE :search)',
+        { search: `%${query.search}%` },
+      );
+    }
+
+    const [items, total] = await qb.getManyAndCount();
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async findOne(id: number, user: AuthUser) {
+    const stockReturn = await this.returnRepository.findOne({
+      where: { id },
+      relations: {
+        store: true,
+        warehouse: true,
+        items: {
+          product: { baseUnit: true, category: true },
+          unit: true,
+        },
+      },
+    });
+    if (!stockReturn) {
+      throw new NotFoundException('Không tìm thấy phiếu trả hàng');
+    }
+
+    this.assertCanView(stockReturn, user);
+    return stockReturn;
+  }
+
+  /**
+   * Tạo phiếu trả hàng thuộc cửa hàng đang đăng nhập.
+   * Tạo phiếu ở trạng thái PENDING chỉ ghi nhận yêu cầu; tồn kho cửa hàng và kho
+   * trung tâm chỉ thay đổi sau khi kho duyệt và xác nhận đã nhận hàng thực tế.
+   */
+  async create(dto: CreateReturnDto, user: AuthUser) {
+    if (!user.locationId) {
+      throw new BadRequestException('Tài khoản chưa được gán cửa hàng');
+    }
+
+    const store = await this.locationRepository.findOne({
+      where: { id: user.locationId },
+    });
+    if (!store || store.type !== LocationType.STORE) {
+      throw new BadRequestException('Cửa hàng không hợp lệ');
+    }
+
+    const warehouse = await this.locationRepository.findOne({
+      where: { type: LocationType.WAREHOUSE, isActive: true },
+      order: { id: 'ASC' },
+    });
+    if (!warehouse) {
+      throw new BadRequestException('Chưa có kho trung tâm đang hoạt động');
+    }
+
+    const preparedItems = await this.prepareItems(dto);
+
+    const stockReturn = await this.dataSource.transaction(async (manager) => {
+      const code = await this.generateCode(manager);
+      const entity = manager.create(StockReturn, {
+        code,
+        storeId: store.id,
+        warehouseId: warehouse.id,
+        status: ReturnStatus.PENDING,
+        reason: dto.reason,
+        note: dto.note,
+        createdBy: user.id,
+        items: preparedItems.map((item) =>
+          manager.create(StockReturnItem, item),
+        ),
+      });
+      return manager.save(entity);
+    });
+
+    return this.findOne(stockReturn.id, user);
+  }
+
+  /** Duyệt phiếu trả và trừ tồn cửa hàng trong transaction. */
+  async approve(id: number, user: AuthUser) {
+    const stockReturn = await this.returnRepository.findOne({
+      where: { id },
+      relations: { items: true },
+    });
+    if (!stockReturn) {
+      throw new NotFoundException('Không tìm thấy phiếu trả hàng');
+    }
+    if (stockReturn.status !== ReturnStatus.PENDING) {
+      throw new BadRequestException('Chỉ duyệt được phiếu đang chờ duyệt');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const item of stockReturn.items) {
+        await this.inventoriesService.adjustStock(manager, {
+          locationId: stockReturn.storeId,
+          productId: item.productId,
+          quantityChange: -item.baseQuantity,
+          type: InventoryTransactionType.RETURN_OUT,
+          refType: 'RETURN',
+          refId: stockReturn.id,
+          note: `Trả hàng theo phiếu ${stockReturn.code}`,
+          createdBy: user.id,
+        });
+      }
+
+      await manager.update(StockReturn, stockReturn.id, {
+        status: ReturnStatus.APPROVED,
+        approvedBy: user.id,
+        approvedAt: new Date(),
+      });
+    });
+
+    return this.findOne(id, user);
+  }
+
+  async reject(id: number, dto: RejectReturnDto, user: AuthUser) {
+    const stockReturn = await this.returnRepository.findOne({
+      where: { id },
+    });
+    if (!stockReturn) {
+      throw new NotFoundException('Không tìm thấy phiếu trả hàng');
+    }
+    if (stockReturn.status !== ReturnStatus.PENDING) {
+      throw new BadRequestException('Chỉ từ chối được phiếu đang chờ duyệt');
+    }
+
+    stockReturn.status = ReturnStatus.REJECTED;
+    stockReturn.rejectReason = dto.reason;
+    stockReturn.approvedBy = user.id;
+    stockReturn.approvedAt = new Date();
+    await this.returnRepository.save(stockReturn);
+
+    return this.findOne(id, user);
+  }
+
+  async confirm(id: number, dto: ConfirmReturnDto, user: AuthUser) {
+    const stockReturn = await this.returnRepository.findOne({
+      where: { id },
+      relations: { items: true },
+    });
+    if (!stockReturn) {
+      throw new NotFoundException('Không tìm thấy phiếu trả hàng');
+    }
+    if (stockReturn.status !== ReturnStatus.APPROVED) {
+      throw new BadRequestException(
+        'Chỉ xác nhận nhận hàng cho phiếu đã được duyệt',
+      );
+    }
+
+    const confirmations = new Map(
+      (dto.items ?? []).map((item) => [item.itemId, item]),
+    );
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const item of stockReturn.items) {
+        const confirmation = confirmations.get(item.id);
+        const received = confirmation?.receivedQuantity ?? item.quantity;
+
+        if (received < 0 || received > item.quantity) {
+          throw new BadRequestException(
+            `Số lượng thực nhận của sản phẩm #${item.productId} phải từ 0 đến ${item.quantity}`,
+          );
+        }
+
+        const productUnit = await this.productUnitRepository.findOne({
+          where: { productId: item.productId, unitId: item.unitId },
+        });
+        if (!productUnit) {
+          throw new BadRequestException(
+            `Không tìm thấy cấu hình đơn vị của sản phẩm #${item.productId}`,
+          );
+        }
+
+        const receivedBaseQuantity = toBaseQuantity(
+          received,
+          productUnit.factor,
+        );
+
+        item.receivedQuantity = received;
+        item.receivedBaseQuantity = receivedBaseQuantity;
+        if (confirmation?.note !== undefined) {
+          item.note = confirmation.note;
+        }
+
+        await this.inventoriesService.adjustStock(manager, {
+          locationId: stockReturn.warehouseId,
+          productId: item.productId,
+          quantityChange: receivedBaseQuantity,
+          type: InventoryTransactionType.RETURN_IN,
+          refType: 'RETURN',
+          refId: stockReturn.id,
+          note: `Kho nhận hàng trả theo phiếu ${stockReturn.code}`,
+          createdBy: user.id,
+        });
+      }
+
+      await manager.save(StockReturnItem, stockReturn.items);
+      await manager.update(StockReturn, stockReturn.id, {
+        status: ReturnStatus.RECEIVED,
+        receivedBy: user.id,
+        receivedAt: new Date(),
+        note: dto.note ?? stockReturn.note,
+      });
+    });
+
+    return this.findOne(id, user);
+  }
+
+  async cancel(id: number, user: AuthUser) {
+    const stockReturn = await this.returnRepository.findOne({ where: { id } });
+    if (!stockReturn) {
+      throw new NotFoundException('Không tìm thấy phiếu trả hàng');
+    }
+
+    if (
+      user.role === Role.STORE_MANAGER &&
+      (!user.locationId || stockReturn.storeId !== user.locationId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn chỉ được huỷ phiếu trả của cửa hàng mình',
+      );
+    }
+    if (stockReturn.status !== ReturnStatus.PENDING) {
+      throw new BadRequestException('Chỉ huỷ được phiếu đang chờ duyệt');
+    }
+
+    stockReturn.status = ReturnStatus.CANCELLED;
+    await this.returnRepository.save(stockReturn);
+
+    return this.findOne(id, user);
+  }
+
+  private async prepareItems(dto: CreateReturnDto) {
+    const prepared: {
+      productId: number;
+      unitId: number;
+      quantity: number;
+      baseQuantity: number;
+    }[] = [];
+
+    for (const item of dto.items) {
+      const product = await this.productRepository.findOne({
+        where: { id: item.productId, isActive: true },
+      });
+      if (!product) {
+        throw new BadRequestException(
+          `Sản phẩm #${item.productId} không tồn tại hoặc đã ngừng kinh doanh`,
+        );
+      }
+
+      const productUnit = await this.productUnitRepository.findOne({
+        where: { productId: item.productId, unitId: item.unitId },
+      });
+      if (!productUnit) {
+        throw new BadRequestException(
+          `Đơn vị #${item.unitId} không thuộc sản phẩm #${item.productId}`,
+        );
+      }
+
+      prepared.push({
+        productId: item.productId,
+        unitId: item.unitId,
+        quantity: item.quantity,
+        baseQuantity: toBaseQuantity(item.quantity, productUnit.factor),
+      });
+    }
+
+    return prepared;
+  }
+
+  private assertCanView(stockReturn: StockReturn, user: AuthUser) {
+    if (
+      user.role === Role.STORE_MANAGER &&
+      (!user.locationId || stockReturn.storeId !== user.locationId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn chỉ được xem phiếu trả của cửa hàng mình',
+      );
+    }
+  }
+
+  private async generateCode(manager: EntityManager) {
+    const now = new Date();
+    const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(
+      2,
+      '0',
+    )}${String(now.getDate()).padStart(2, '0')}`;
+    const prefix = `PT${datePart}`;
+
+    const count = await manager.count(StockReturn, {
+      where: { code: Like(`${prefix}%`) },
+    });
+
+    return `${prefix}${String(count + 1).padStart(3, '0')}`;
+  }
+}

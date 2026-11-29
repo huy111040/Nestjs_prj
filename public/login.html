@@ -1,0 +1,130 @@
+<!--
+ * Trang đăng nhập: giới thiệu hệ thống bên trái và form đăng nhập bên phải.
+ * Giao diện dùng chung token màu/bo góc với phần còn lại của ứng dụng.
+ -->
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1220" />
+    <title>Đăng nhập · ERP Tạp hoá</title>
+    <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="/assets/css/main.css" />
+    <script src="/assets/js/boot.js"></script>
+  </head>
+  <body>
+    <main class="erp-login">
+      <section class="erp-login__card" aria-label="Đăng nhập hệ thống">
+        <aside class="erp-login__intro">
+          <div class="erp-login__brandish">
+            <span class="erp-brand-mark" data-erp-icon="warehouse"></span>
+            <div>
+              ERP Tạp hoá
+              <small>Kho &amp; cửa hàng</small>
+            </div>
+          </div>
+
+          <div class="mt-auto">
+            <span class="erp-eyebrow erp-eyebrow--onDark">Quản trị vật tư</span>
+            <h2>Điều hành kho và chuỗi cửa hàng trên một màn hình</h2>
+            <p>Cấp hàng hai chiều, tồn kho và bán hàng đồng bộ theo thời gian thực.</p>
+          </div>
+
+          <ul class="erp-login__features">
+            <li><span data-erp-icon="shield-check"></span><span>Phân quyền kho / cửa hàng</span></li>
+            <li><span data-erp-icon="scale"></span><span>Quy đổi ĐVT và giá riêng</span></li>
+            <li><span data-erp-icon="truck-delivery"></span><span>Theo dõi đề nghị, phiếu xuất và trả hàng</span></li>
+            <li><span data-erp-icon="chart-column"></span><span>Dashboard doanh thu theo thời gian</span></li>
+          </ul>
+
+          <small>Phiên bản đồ án · NestJS + MySQL</small>
+        </aside>
+
+        <div class="erp-login__form">
+          <div class="mb-4">
+            <h1>Đăng nhập hệ thống</h1>
+            <p class="erp-login__form-sub mb-0">Nhập tài khoản được cấp để tiếp tục.</p>
+          </div>
+
+          <form id="login-form" novalidate>
+            <div class="mb-3">
+              <label class="form-label" for="username">Tên đăng nhập</label>
+              <div class="erp-input-icon">
+                <span data-erp-icon="user-round"></span>
+                <input
+                  class="form-control form-control-lg"
+                  id="username"
+                  name="username"
+                  autocomplete="username"
+                  maxlength="50"
+                  placeholder="ví dụ: admin"
+                  required
+                />
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="password">Mật khẩu</label>
+              <div class="erp-input-icon">
+                <span data-erp-icon="lock"></span>
+                <input
+                  class="form-control form-control-lg"
+                  id="password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  maxlength="72"
+                  placeholder="••••••••"
+                  required
+                />
+                <button class="erp-input-toggle" id="toggle-password" type="button" aria-label="Hiện mật khẩu">
+                  <span data-erp-icon="eye"></span>
+                </button>
+              </div>
+            </div>
+
+            <div id="login-error" class="alert alert-danger d-none py-2 mb-3" role="alert"></div>
+
+            <button class="btn btn-primary w-100 py-2 mb-3" id="login-submit" type="submit">
+              Đăng nhập
+            </button>
+          </form>
+
+          <details>
+            <summary><span data-erp-icon="chevron-right"></span>Tài khoản demo</summary>
+            <div class="erp-demo-accounts mt-2">
+              <button type="button" class="erp-demo-account" data-user="admin" data-pass="Admin@123">
+                <span>Quản trị viên</span><code>admin / Admin@123</code>
+              </button>
+              <button type="button" class="erp-demo-account" data-user="khohang" data-pass="Kho@123">
+                <span>Quản lý kho</span><code>khohang / Kho@123</code>
+              </button>
+              <button type="button" class="erp-demo-account" data-user="ch01" data-pass="Ch@123">
+                <span>Cửa hàng CH01</span><code>ch01 / Ch@123</code>
+              </button>
+              <button type="button" class="erp-demo-account" data-user="ch02" data-pass="Ch@123">
+                <span>Cửa hàng CH02</span><code>ch02 / Ch@123</code>
+              </button>
+              <button type="button" class="erp-demo-account" data-user="ch03" data-pass="Ch@123">
+                <span>Cửa hàng CH03</span><code>ch03 / Ch@123</code>
+              </button>
+              <button type="button" class="erp-demo-account" data-user="nv01" data-pass="Nv@123">
+                <span>Nhân viên CH01</span><code>nv01 / Nv@123</code>
+              </button>
+              <button type="button" class="erp-demo-account" data-user="nv02" data-pass="Nv@123">
+                <span>Nhân viên CH02</span><code>nv02 / Nv@123</code>
+              </button>
+              <button type="button" class="erp-demo-account" data-user="nv03" data-pass="Nv@123">
+                <span>Nhân viên CH03</span><code>nv03 / Nv@123</code>
+              </button>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/assets/js/pages/login.js"></script>
+  </body>
+</html>

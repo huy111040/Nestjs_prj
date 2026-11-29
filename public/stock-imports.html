@@ -1,0 +1,116 @@
+<!--
+ * Trang nhập kho: tạo phiếu nhập hàng vào kho trung tâm theo ĐVT và quy đổi tồn.
+ -->
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nhập kho · ERP Tạp hoá</title>
+    <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="/assets/css/main.css" />
+    <script src="/assets/js/boot.js"></script>
+  </head>
+  <body data-page="stock-imports">
+    <aside class="erp-sidebar" id="erp-sidebar"></aside>
+    <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
+    <div class="erp-main">
+      <header class="erp-topbar" id="erp-topbar"></header>
+      <main class="erp-content">
+        <div class="erp-page-header">
+          <div>
+            <h1>Nhập kho</h1>
+            <p>Nhập hàng vào kho trung tâm theo ĐVT và quy đổi tồn.</p>
+          </div>
+          <div class="erp-page-header__actions">
+            <button class="btn btn-primary" id="import-create" type="button">
+              <span data-erp-icon="plus"></span>Tạo phiếu nhập
+            </button>
+          </div>
+        </div>
+
+        <div class="erp-card">
+          <div class="erp-toolbar">
+            <div class="erp-search flex-grow-1">
+              <span data-erp-icon="search"></span>
+              <input class="form-control" id="import-search" placeholder="Tìm mã phiếu hoặc ghi chú…" />
+            </div>
+          </div>
+          <div class="erp-table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Mã phiếu</th>
+                  <th>Kho</th>
+                  <th>Ghi chú</th>
+                  <th>Số dòng</th>
+                  <th>Ngày tạo</th>
+                  <th class="text-end">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="import-rows">
+                <tr><td colspan="6"><div class="erp-loading">Đang tải…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="erp-pagination" id="import-pagination"></div>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal fade" id="import-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <form id="import-form">
+            <div class="modal-header">
+              <h5 class="modal-title"><span data-erp-icon="truck-delivery"></span>Tạo phiếu nhập kho</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+              <div class="row g-3 mb-3">
+                <div class="col-md-5">
+                  <label class="form-label">Kho nhập *</label>
+                  <select class="form-select" id="import-location" name="locationId" required></select>
+                </div>
+                <div class="col-md-7">
+                  <label class="form-label">Ghi chú</label>
+                  <input class="form-control" name="note" maxlength="255" />
+                </div>
+              </div>
+              <div class="d-flex align-items-center mb-2">
+                <strong>Dòng hàng</strong>
+                <button class="btn btn-outline-primary btn-sm ms-auto" id="import-add-row" type="button">
+                  <span data-erp-icon="plus"></span>Thêm dòng
+                </button>
+              </div>
+              <div id="import-item-rows"></div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-light" type="button" data-bs-dismiss="modal">Huỷ</button>
+              <button class="btn btn-primary" type="submit"><span data-erp-icon="check"></span>Tạo phiếu nhập</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="import-detail-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><span data-erp-icon="truck-delivery"></span>Chi tiết phiếu nhập</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+          </div>
+          <div class="modal-body" id="import-detail-body"></div>
+          <div class="modal-footer">
+            <button class="btn btn-light" type="button" data-bs-dismiss="modal">Đóng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/assets/js/pages/stock-imports.js"></script>
+  </body>
+</html>

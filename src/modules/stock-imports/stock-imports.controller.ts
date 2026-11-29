@@ -1,0 +1,45 @@
+/**
+ * Endpoint phiếu nhập kho: xem danh sách/chi tiết và tạo phiếu.
+ *
+ * Toàn bộ controller chỉ dành cho ADMIN và quản lý kho.
+ */
+
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { Role } from '../../common/enums/role.enum';
+import { CurrentUser } from '../../decorators/current-user.decorator';
+import { Roles } from '../../decorators/roles.decorator';
+import { CreateStockImportDto } from './dto/create-stock-import.dto';
+import { QueryStockImportsDto } from './dto/query-stock-imports.dto';
+import { StockImportsService } from './stock-imports.service';
+
+@Controller('stock-imports')
+@Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
+export class StockImportsController {
+  constructor(private readonly stockImportsService: StockImportsService) {}
+
+  @Get()
+  findAll(@Query() query: QueryStockImportsDto) {
+    return this.stockImportsService.findAll(query);
+  }
+
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.stockImportsService.findOne(id);
+  }
+
+  @Post()
+  create(
+    @Body() dto: CreateStockImportDto,
+    @CurrentUser('id') userId: number,
+  ) {
+    return this.stockImportsService.create(dto, userId);
+  }
+}

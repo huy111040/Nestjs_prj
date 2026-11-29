@@ -1,0 +1,142 @@
+<!--
+ * Trang bán hàng: danh sách hoá đơn, bộ lọc và form nhập đơn tại quầy.
+ -->
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bán hàng · ERP Tạp hoá</title>
+    <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="/assets/css/main.css" />
+    <script src="/assets/js/boot.js"></script>
+  </head>
+  <body data-page="sales">
+    <aside class="erp-sidebar" id="erp-sidebar"></aside>
+    <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
+    <div class="erp-main">
+      <header class="erp-topbar" id="erp-topbar"></header>
+      <main class="erp-content">
+        <div class="erp-page-header">
+          <div>
+            <h1>Bán hàng</h1>
+            <p>Mỗi lần lưu là một đơn bán (hoá đơn) tại quầy; giá được snapshot theo ĐVT và tồn kho cửa hàng trừ ngay.</p>
+          </div>
+          <div class="erp-page-header__actions">
+            <button class="btn btn-primary d-none" id="sale-create" type="button">
+              <span data-erp-icon="plus"></span>Tạo đơn bán
+            </button>
+          </div>
+        </div>
+
+        <div class="erp-card">
+          <div class="erp-toolbar">
+            <div class="erp-search flex-grow-1">
+              <span data-erp-icon="search"></span>
+              <input class="form-control" id="sale-search" placeholder="Tìm mã phiếu hoặc ghi chú…" />
+            </div>
+            <div class="erp-toolbar__dates">
+              <span data-erp-icon="calendar"></span>
+              <input class="form-control" id="sale-from" type="date" aria-label="Từ ngày" />
+              <span>→</span>
+              <input class="form-control" id="sale-to" type="date" aria-label="Đến ngày" />
+            </div>
+            <select class="form-select" id="sale-status" style="max-width: 168px">
+              <option value="">Tất cả trạng thái</option>
+              <option value="RECORDED">Đã ghi nhận</option>
+              <option value="CANCELLED">Đã huỷ</option>
+            </select>
+            <div class="d-none" id="sale-filter-store-wrap">
+              <select class="form-select" id="sale-store" style="max-width: 200px">
+                <option value="">Tất cả cửa hàng</option>
+              </select>
+            </div>
+            <div class="d-none" id="sale-filter-creator-wrap">
+              <select class="form-select" id="sale-created-by" style="max-width: 190px">
+                <option value="">Tất cả người bán</option>
+              </select>
+            </div>
+          </div>
+          <div class="erp-table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Mã phiếu</th>
+                  <th>Cửa hàng</th>
+                  <th>Người bán</th>
+                  <th>Ngày bán</th>
+                  <th>Trạng thái</th>
+                  <th class="erp-num">Doanh thu</th>
+                  <th>Số dòng</th>
+                  <th class="text-end">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="sale-rows">
+                <tr><td colspan="8"><div class="erp-loading">Đang tải…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="erp-pagination" id="sale-pagination"></div>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal fade" id="sale-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <form id="sale-form">
+            <div class="modal-header">
+              <h5 class="modal-title"><span data-erp-icon="shopping-cart"></span>Nhập đơn bán</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+              <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                  <label class="form-label">Ngày bán</label>
+                  <input class="form-control" name="saleDate" type="date" />
+                </div>
+                <div class="col-md-8">
+                  <label class="form-label">Ghi chú</label>
+                  <input class="form-control" name="note" maxlength="255" />
+                </div>
+              </div>
+              <div class="d-flex align-items-center mb-2">
+                <strong>Dòng hàng</strong>
+                <button class="btn btn-outline-primary btn-sm ms-auto" id="sale-add-row" type="button">
+                  <span data-erp-icon="plus"></span>Thêm dòng
+                </button>
+              </div>
+              <div id="sale-item-rows"></div>
+              <div class="d-flex justify-content-end align-items-center mt-3 gap-2">
+                <span class="erp-muted">Tổng tiền đơn dự kiến</span>
+                <strong class="fs-5 text-success" id="sale-total-preview">0 ₫</strong>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-light" type="button" data-bs-dismiss="modal">Huỷ</button>
+              <button class="btn btn-outline-primary" id="sale-save-new" type="button">Lưu &amp; tạo đơn mới</button>
+              <button class="btn btn-primary" type="submit"><span data-erp-icon="check"></span>Lưu đơn bán</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="sale-detail-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="sale-detail-title"><span data-erp-icon="receipt"></span>Chi tiết phiếu bán</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+          </div>
+          <div class="modal-body" id="sale-detail-body"></div>
+          <div class="modal-footer" id="sale-detail-actions"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/assets/js/pages/sales.js"></script>
+  </body>
+</html>

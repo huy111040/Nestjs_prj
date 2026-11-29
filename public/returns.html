@@ -1,0 +1,129 @@
+<!--
+ * Trang phiếu trả hàng: cửa hàng tạo phiếu, kho duyệt và xác nhận đã nhận.
+ -->
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trả hàng · ERP Tạp hoá</title>
+    <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="/assets/css/main.css" />
+    <script src="/assets/js/boot.js"></script>
+  </head>
+  <body data-page="returns">
+    <aside class="erp-sidebar" id="erp-sidebar"></aside>
+    <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
+    <div class="erp-main">
+      <header class="erp-topbar" id="erp-topbar"></header>
+      <main class="erp-content">
+        <div class="erp-page-header">
+          <div>
+            <h1>Phiếu trả hàng</h1>
+            <p>Cửa hàng tạo phiếu; kho duyệt và xác nhận đã nhận.</p>
+          </div>
+          <div class="erp-page-header__actions">
+            <button class="btn btn-primary d-none" id="return-create" type="button">
+              <span data-erp-icon="plus"></span>Tạo phiếu trả
+            </button>
+          </div>
+        </div>
+
+        <div class="erp-card">
+          <div class="erp-toolbar">
+            <div class="erp-search flex-grow-1">
+              <span data-erp-icon="search"></span>
+              <input class="form-control" id="return-search" placeholder="Tìm mã phiếu hoặc ghi chú…" />
+            </div>
+            <select class="form-select" id="return-status" style="max-width: 200px">
+              <option value="">Tất cả trạng thái</option>
+              <option value="PENDING">Chờ duyệt</option>
+              <option value="APPROVED">Đã duyệt</option>
+              <option value="RECEIVED">Đã nhận</option>
+              <option value="REJECTED">Từ chối</option>
+              <option value="CANCELLED">Đã huỷ</option>
+            </select>
+          </div>
+          <div class="erp-table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Mã phiếu</th>
+                  <th>Cửa hàng</th>
+                  <th>Lý do</th>
+                  <th>Trạng thái</th>
+                  <th>Số dòng</th>
+                  <th>Ngày tạo</th>
+                  <th class="text-end">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="return-rows">
+                <tr><td colspan="7"><div class="erp-loading">Đang tải…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="erp-pagination" id="return-pagination"></div>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal fade" id="return-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <form id="return-form">
+            <div class="modal-header">
+              <h5 class="modal-title"><span data-erp-icon="undo"></span>Tạo phiếu trả hàng</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+              <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                  <label class="form-label">Lý do *</label>
+                  <select class="form-select" name="reason" required>
+                    <option value="DAMAGED">Hư hỏng</option>
+                    <option value="EXPIRED">Hết hạn</option>
+                    <option value="WRONG_ITEM">Sai hàng</option>
+                    <option value="EXCESS">Trả thừa</option>
+                    <option value="OTHER">Khác</option>
+                  </select>
+                </div>
+                <div class="col-md-8">
+                  <label class="form-label">Ghi chú</label>
+                  <input class="form-control" name="note" maxlength="255" />
+                </div>
+              </div>
+              <div class="d-flex align-items-center mb-2">
+                <strong>Dòng hàng</strong>
+                <button class="btn btn-outline-primary btn-sm ms-auto" id="return-add-row" type="button">
+                  <span data-erp-icon="plus"></span>Thêm dòng
+                </button>
+              </div>
+              <div id="return-item-rows"></div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-light" type="button" data-bs-dismiss="modal">Huỷ</button>
+              <button class="btn btn-primary" type="submit"><span data-erp-icon="check"></span>Tạo phiếu trả</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="return-detail-modal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="return-detail-title"><span data-erp-icon="undo"></span>Chi tiết phiếu trả</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+          </div>
+          <div class="modal-body" id="return-detail-body"></div>
+          <div class="modal-footer" id="return-detail-actions"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/assets/js/pages/returns.js"></script>
+  </body>
+</html>

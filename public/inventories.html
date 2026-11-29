@@ -1,0 +1,123 @@
+<!--
+ * Trang tồn kho: số tồn theo địa điểm và lịch sử giao dịch (thẻ kho).
+ -->
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tồn kho · ERP Tạp hoá</title>
+    <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="/assets/css/main.css" />
+    <script src="/assets/js/boot.js"></script>
+  </head>
+  <body data-page="inventories">
+    <aside class="erp-sidebar" id="erp-sidebar"></aside>
+    <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
+    <div class="erp-main">
+      <header class="erp-topbar" id="erp-topbar"></header>
+      <main class="erp-content">
+        <div class="erp-page-header">
+          <div>
+            <h1>Tồn kho</h1>
+            <p>Số tồn quy về đơn vị cơ bản và lịch sử giao dịch.</p>
+          </div>
+        </div>
+
+        <div class="erp-card">
+          <ul class="nav nav-tabs">
+            <li class="nav-item">
+              <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#inventory-tab" type="button">
+                <span data-erp-icon="boxes"></span>Số tồn
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#history-tab" type="button">
+                <span data-erp-icon="list-checks"></span>Lịch sử giao dịch
+              </button>
+            </li>
+          </ul>
+
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="inventory-tab">
+              <div class="erp-toolbar">
+                <div class="erp-search flex-grow-1">
+                  <span data-erp-icon="search"></span>
+                  <input class="form-control" id="inventory-search" placeholder="Tìm SKU hoặc tên sản phẩm…" />
+                </div>
+                <select class="form-select" id="inventory-location" style="max-width: 240px">
+                  <option value="">Tất cả địa điểm</option>
+                </select>
+                <select class="form-select" id="inventory-low" style="max-width: 168px">
+                  <option value="">Tất cả tồn</option>
+                  <option value="low">Tồn thấp (&lt;20)</option>
+                </select>
+              </div>
+              <div class="erp-table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Địa điểm</th>
+                      <th>Mã SKU</th>
+                      <th>Sản phẩm</th>
+                      <th>ĐVT cơ bản</th>
+                      <th class="erp-num">Số tồn</th>
+                      <th>Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody id="inventory-rows">
+                    <tr><td colspan="6"><div class="erp-loading">Đang tải…</div></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="erp-pagination" id="inventory-pagination"></div>
+            </div>
+
+            <div class="tab-pane fade" id="history-tab">
+              <div class="erp-toolbar">
+                <div class="erp-search flex-grow-1">
+                  <span data-erp-icon="search"></span>
+                  <input class="form-control" id="history-search" placeholder="Tìm SKU hoặc ghi chú…" />
+                </div>
+                <select class="form-select" id="history-location" style="max-width: 240px">
+                  <option value="">Tất cả địa điểm</option>
+                </select>
+                <select class="form-select" id="history-type" style="max-width: 190px">
+                  <option value="">Tất cả loại</option>
+                  <option value="IMPORT">Nhập kho</option>
+                  <option value="DELIVERY_OUT">Xuất kho</option>
+                  <option value="DELIVERY_IN">Nhận hàng</option>
+                  <option value="RETURN_OUT">Trả hàng</option>
+                  <option value="RETURN_IN">Kho nhận hàng trả</option>
+                  <option value="SALE">Bán hàng</option>
+                </select>
+              </div>
+              <div class="erp-table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Thời gian</th>
+                      <th>Địa điểm</th>
+                      <th>Sản phẩm</th>
+                      <th>Loại</th>
+                      <th class="erp-num">Thay đổi</th>
+                      <th>Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody id="history-rows">
+                    <tr><td colspan="6"><div class="erp-loading">Đang tải…</div></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="erp-pagination" id="history-pagination"></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/assets/js/pages/inventories.js"></script>
+  </body>
+</html>
