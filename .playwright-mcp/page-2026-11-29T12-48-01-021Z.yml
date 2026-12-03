@@ -1,0 +1,141 @@
+- generic [ref=f9e1]:
+  - complementary [ref=f9e2]:
+    - generic [ref=f9e3]:
+      - generic [ref=f9e8]:
+        - text: ERP Tạp hoá
+        - generic [ref=f9e9]: Kho & cửa hàng
+      - button "Thu gọn thanh điều hướng" [ref=f9e10] [cursor=pointer]
+    - navigation [ref=f9e14]:
+      - generic [ref=f9e15]: Danh mục
+      - link "Nhóm hàng & ĐVT" [ref=f9e16] [cursor=pointer]:
+        - /url: /catalogs
+      - link "Sản phẩm" [ref=f9e21] [cursor=pointer]:
+        - /url: /products
+      - generic [ref=f9e28]: Nghiệp vụ
+      - link "Tồn kho" [ref=f9e29] [cursor=pointer]:
+        - /url: /inventories
+      - link "Bán hàng" [ref=f9e41] [cursor=pointer]:
+        - /url: /sales
+      - generic [ref=f9e48]: Báo cáo
+    - generic [ref=f9e49]:
+      - generic [ref=f9e57]:
+        - strong [ref=f9e58]: Cửa hàng Tạp hoá 1
+        - generic [ref=f9e59]: Mã địa điểm CH01
+      - generic [ref=f9e60]: Cửa hàng đang hoạt động
+  - generic [ref=f9e62]:
+    - banner [ref=f9e63]:
+      - button "Mở menu" [ref=f9e64] [cursor=pointer]
+      - generic [ref=f9e66]:
+        - generic [ref=f9e67]:
+          - generic [ref=f9e73]: CH01
+          - generic [ref=f9e74]: /Bán hàng
+        - heading "Bán hàng" [level=2] [ref=f9e75]
+      - button "Mở menu tài khoản" [ref=f9e78] [cursor=pointer]:
+        - generic [ref=f9e79]: H1
+        - generic [ref=f9e80]:
+          - generic [ref=f9e81]: Nhân viên bán hàng 1
+          - generic [ref=f9e82]: Nhân viên cửa hàng · Cửa hàng Tạp hoá 1
+    - main [ref=f9e85]:
+      - generic [ref=f9e86]:
+        - generic [ref=f9e87]:
+          - heading "Bán hàng" [level=1] [ref=f9e88]
+          - paragraph [ref=f9e89]: Mỗi lần lưu là một đơn bán (hoá đơn) tại quầy; giá được snapshot theo ĐVT và tồn kho cửa hàng trừ ngay.
+        - button "Tạo đơn bán" [ref=f9e91] [cursor=pointer]
+      - generic [ref=f9e94]:
+        - generic [ref=f9e95]:
+          - textbox "Tìm mã phiếu hoặc ghi chú…" [ref=f9e97]
+          - generic [ref=f9e98]:
+            - textbox "Từ ngày" [ref=f9e102]
+            - generic [ref=f9e103]: →
+            - textbox "Đến ngày" [ref=f9e104]
+          - combobox [ref=f9e105] [cursor=pointer]:
+            - option "Tất cả trạng thái" [selected]
+            - option "Đã ghi nhận"
+            - option "Đã huỷ"
+        - table [ref=f9e107]:
+          - rowgroup [ref=f9e108]:
+            - row [ref=f9e109]:
+              - columnheader "Mã phiếu" [ref=f9e110]
+              - columnheader "Cửa hàng" [ref=f9e111]
+              - columnheader "Người bán" [ref=f9e112]
+              - columnheader "Ngày bán" [ref=f9e113]
+              - columnheader "Trạng thái" [ref=f9e114]
+              - columnheader "Doanh thu" [ref=f9e115]
+              - columnheader "Số dòng" [ref=f9e116]
+              - columnheader "Thao tác" [ref=f9e117]
+          - rowgroup [ref=f9e118]:
+            - row [ref=f9e119]:
+              - cell [ref=f9e120]:
+                - code [ref=f9e121]: BH20261126002
+              - cell "Cửa hàng Tạp hoá 1" [ref=f9e122]
+              - cell "Nhân viên bán hàng 1 (Nhân viên cửa hàng)" [ref=f9e123]
+              - cell "26/11/2026" [ref=f9e124]
+              - cell "Đã ghi nhận" [ref=f9e125]
+              - cell "15.000 ₫" [ref=f9e128]
+              - cell "1 dòng" [ref=f9e129]
+              - cell [ref=f9e130]:
+                - button "Chi tiết" [ref=f9e131] [cursor=pointer]
+            - row [ref=f9e132]:
+              - cell [ref=f9e133]:
+                - code [ref=f9e134]: BH20261126001
+              - cell "Cửa hàng Tạp hoá 1" [ref=f9e135]
+              - cell "Nhân viên bán hàng 1 (Nhân viên cửa hàng)" [ref=f9e136]
+              - cell "26/11/2026" [ref=f9e137]
+              - cell "Đã ghi nhận" [ref=f9e138]
+              - cell "68.000 ₫" [ref=f9e141]
+              - cell "2 dòng" [ref=f9e142]
+              - cell [ref=f9e143]:
+                - button "Chi tiết" [ref=f9e144] [cursor=pointer]
+        - generic [ref=f9e145]:
+          - generic [ref=f9e146]:
+            - text: Tổng
+            - strong [ref=f9e147]: "2"
+            - text: bản ghi · trang 1/1
+          - list [ref=f9e148]:
+            - listitem [ref=f9e149]:
+              - button "Trang trước"
+            - listitem [ref=f9e150]:
+              - button "1" [ref=f9e151] [cursor=pointer]
+            - listitem [ref=f9e152]:
+              - button "Trang sau"
+  - dialog [active] [ref=f9e153]:
+    - generic [ref=f9e155]:
+      - generic [ref=f9e156]:
+        - heading "Nhập đơn bán" [level=5] [ref=f9e157]
+        - button "Đóng" [ref=f9e163] [cursor=pointer]
+      - generic [ref=f9e164]:
+        - generic [ref=f9e165]:
+          - generic [ref=f9e166]:
+            - generic [ref=f9e167]: Ngày bán
+            - textbox [ref=f9e168]: 2026-11-29
+          - generic [ref=f9e169]:
+            - generic [ref=f9e170]: Ghi chú
+            - textbox [ref=f9e171]
+        - generic [ref=f9e172]:
+          - strong [ref=f9e173]: Dòng hàng
+          - button "Thêm dòng" [ref=f9e174] [cursor=pointer]
+        - generic [ref=f9e178]:
+          - generic [ref=f9e179]:
+            - generic [ref=f9e180]: Sản phẩm
+            - combobox [ref=f9e181] [cursor=pointer]:
+              - option "Chọn sản phẩm còn hàng" [selected]
+              - option "SP009 — Bánh quy Oreo 133g (còn 3 Gói)"
+              - option "SP005 — Cà phê lon Birdy 170ml (còn 6 Lon)"
+              - option "SP014 — Gạo ST25 (còn 4 Kg)"
+              - option "SP001 — Nước ngọt Coca-Cola lon 330ml (còn 48 Lon)"
+              - option "SP003 — Nước suối Aquafina 500ml (còn 72 Chai)"
+          - generic [ref=f9e182]:
+            - generic [ref=f9e183]: ĐVT
+            - combobox [ref=f9e184] [cursor=pointer]:
+              - option "Chọn sản phẩm trước" [selected]
+          - generic [ref=f9e185]:
+            - generic [ref=f9e186]: Số lượng
+            - spinbutton [ref=f9e187]: "1"
+          - button "×" [ref=f9e188] [cursor=pointer]
+        - generic [ref=f9e189]:
+          - generic [ref=f9e190]: Tổng tiền đơn dự kiến
+          - strong [ref=f9e191]: 0 ₫
+      - generic [ref=f9e192]:
+        - button "Huỷ" [ref=f9e193] [cursor=pointer]
+        - button "Lưu & tạo đơn mới" [ref=f9e194] [cursor=pointer]
+        - button "Lưu đơn bán" [ref=f9e195] [cursor=pointer]

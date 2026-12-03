@@ -10,14 +10,16 @@
     <title>Sản phẩm · ERP Tạp hoá</title>
     <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
     <link rel="stylesheet" href="/assets/css/main.css" />
+    <link rel="stylesheet" href="/assets/css/components.css" />
     <script src="/assets/js/boot.js"></script>
   </head>
   <body data-page="products">
+    <a class="visually-hidden-focusable" href="#main-content">Bỏ qua đến nội dung chính</a>
     <aside class="erp-sidebar" id="erp-sidebar"></aside>
     <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
     <div class="erp-main">
       <header class="erp-topbar" id="erp-topbar"></header>
-      <main class="erp-content">
+      <main class="erp-content" id="main-content">
         <div class="erp-page-header">
           <div>
             <h1>Sản phẩm</h1>
@@ -34,11 +36,14 @@
           <div class="erp-toolbar">
             <div class="erp-search flex-grow-1">
               <span data-erp-icon="search"></span>
-              <input class="form-control" id="product-search" placeholder="Tìm mã SKU hoặc tên sản phẩm…" />
+              <label class="visually-hidden" for="product-search">Tìm sản phẩm theo SKU hoặc tên</label>
+              <input class="form-control" id="product-search" type="search" placeholder="Tìm mã SKU hoặc tên sản phẩm…" />
             </div>
+            <label class="visually-hidden" for="product-category">Lọc sản phẩm theo nhóm hàng</label>
             <select class="form-select" id="product-category" style="max-width: 220px">
               <option value="">Tất cả nhóm hàng</option>
             </select>
+            <label class="visually-hidden" for="product-active">Lọc sản phẩm theo trạng thái</label>
             <select class="form-select" id="product-active" style="max-width: 168px">
               <option value="">Tất cả trạng thái</option>
               <option value="true">Đang hoạt động</option>
@@ -70,13 +75,13 @@
       </main>
     </div>
 
-    <div class="modal fade" id="product-modal" tabindex="-1">
+    <div class="modal fade" id="product-modal" tabindex="-1" aria-labelledby="product-modal-title">
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
           <form id="product-form">
             <input type="hidden" name="id" />
             <div class="modal-header">
-              <h5 class="modal-title"><span data-erp-icon="package"></span>Sản phẩm</h5>
+              <h5 class="modal-title" id="product-modal-title"><span data-erp-icon="package"></span>Sản phẩm</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">

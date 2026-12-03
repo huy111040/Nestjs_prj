@@ -49,6 +49,8 @@ import { unitSeeds } from './data/units.seed';
 import { userSeeds } from './data/users.seed';
 
 const TABLES = [
+  'idempotency_requests',
+  'document_numbers',
   'sale_items',
   'sales',
   'return_items',

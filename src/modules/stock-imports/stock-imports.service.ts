@@ -9,9 +9,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Like, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
+import { createIdempotently } from '../../common/idempotency/idempotency.service';
 import { LocationType } from '../../common/enums/location-type.enum';
+import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
 import { Location } from '../../entities/location.entity';
 import { ProductUnit } from '../../entities/product-unit.entity';
@@ -91,7 +93,7 @@ export class StockImportsService {
     return stockImport;
   }
 
-  async create(dto: CreateStockImportDto, userId: number) {
+  async create(dto: CreateStockImportDto, userId: number, idempotencyKey?: string) {
     const location = await this.locationRepository.findOne({
       where: { id: dto.locationId },
     });
@@ -104,8 +106,11 @@ export class StockImportsService {
 
     const preparedItems = await this.prepareItems(dto);
 
-    const stockImport = await this.dataSource.transaction(async (manager) => {
-      const code = await this.generateCode(manager);
+    const id = await createIdempotently(
+      this.dataSource,
+      { scope: 'stock-imports:create', actorId: userId, key: idempotencyKey, payload: dto },
+      async (manager) => {
+      const code = await generateDocumentCode(manager, StockImport, 'PN');
 
       const importEntity = manager.create(StockImport, {
         code,
@@ -126,7 +131,7 @@ export class StockImportsService {
       );
       await manager.save(itemEntities);
 
-      for (const item of preparedItems) {
+      for (const item of [...preparedItems].sort((a, b) => a.productId - b.productId)) {
         await this.inventoriesService.adjustStock(manager, {
           locationId: dto.locationId,
           productId: item.productId,
@@ -140,9 +145,10 @@ export class StockImportsService {
       }
 
       return importEntity;
-    });
+      },
+    );
 
-    return this.findOne(stockImport.id);
+    return this.findOne(id);
   }
 
   private async prepareItems(dto: CreateStockImportDto) {
@@ -183,18 +189,4 @@ export class StockImportsService {
     return prepared;
   }
 
-  private async generateCode(manager: DataSource['manager']) {
-    const now = new Date();
-    const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(
-      2,
-      '0',
-    )}${String(now.getDate()).padStart(2, '0')}`;
-    const prefix = `PN${datePart}`;
-
-    const count = await manager.count(StockImport, {
-      where: { code: Like(`${prefix}%`) },
-    });
-
-    return `${prefix}${String(count + 1).padStart(3, '0')}`;
-  }
 }

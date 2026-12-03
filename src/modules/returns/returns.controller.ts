@@ -7,6 +7,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   ParseIntPipe,
   Patch,
@@ -44,8 +45,12 @@ export class ReturnsController {
 
   @Post()
   @Roles(Role.STORE_MANAGER)
-  create(@Body() dto: CreateReturnDto, @CurrentUser() user: AuthUser) {
-    return this.returnsService.create(dto, user);
+  create(
+    @Body() dto: CreateReturnDto,
+    @CurrentUser() user: AuthUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.returnsService.create(dto, user, idempotencyKey);
   }
 
   @Patch(':id/approve')

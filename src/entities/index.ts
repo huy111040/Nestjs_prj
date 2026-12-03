@@ -1,10 +1,12 @@
 /**
- * Tập trung export 18 entity và mảng `entities` dùng để đăng ký với TypeORM.
+ * Tập trung export entity và mảng `entities` dùng để đăng ký với TypeORM.
  */
 
 import { Category } from './category.entity';
 import { Delivery } from './delivery.entity';
 import { DeliveryItem } from './delivery-item.entity';
+import { DocumentNumber } from './document-number.entity';
+import { IdempotencyRequest } from './idempotency-request.entity';
 import { Inventory } from './inventory.entity';
 import { InventoryTransaction } from './inventory-transaction.entity';
 import { Location } from './location.entity';
@@ -25,6 +27,8 @@ export {
   Category,
   Delivery,
   DeliveryItem,
+  DocumentNumber,
+  IdempotencyRequest,
   Inventory,
   InventoryTransaction,
   Location,
@@ -57,6 +61,8 @@ export const entities = [
   RequisitionItem,
   Delivery,
   DeliveryItem,
+  DocumentNumber,
+  IdempotencyRequest,
   StockReturn,
   StockReturnItem,
   Sale,

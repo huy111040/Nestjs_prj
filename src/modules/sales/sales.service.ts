@@ -11,12 +11,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Like, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
+import { createIdempotently } from '../../common/idempotency/idempotency.service';
 import { LocationType } from '../../common/enums/location-type.enum';
 import { Role } from '../../common/enums/role.enum';
 import { SaleStatus } from '../../common/enums/sale-status.enum';
 import { calculateRevenue, roundMoney } from '../../common/utils/revenue';
+import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
 import { AuthUser } from '../../decorators/current-user.decorator';
 import { Location } from '../../entities/location.entity';
@@ -221,7 +223,7 @@ export class SalesService {
    * Cửa hàng luôn lấy từ tài khoản đăng nhập, không lấy từ dữ liệu gửi lên, nhằm
    * ngăn nhân viên tạo đơn cho cửa hàng khác.
    */
-  async create(dto: CreateSaleDto, user: AuthUser) {
+  async create(dto: CreateSaleDto, user: AuthUser, idempotencyKey?: string) {
     if (!user.locationId) {
       throw new BadRequestException('Tài khoản chưa được gán cửa hàng');
     }
@@ -239,8 +241,11 @@ export class SalesService {
       0,
     );
 
-    const sale = await this.dataSource.transaction(async (manager) => {
-      const code = await this.generateCode(manager);
+    const id = await createIdempotently(
+      this.dataSource,
+      { scope: 'sales:create', actorId: user.id, key: idempotencyKey, payload: dto },
+      async (manager) => {
+      const code = await generateDocumentCode(manager, Sale, 'BH');
       const entity = manager.create(Sale, {
         code,
         storeId: store.id,
@@ -255,7 +260,7 @@ export class SalesService {
       });
       const saved = await manager.save(entity);
 
-      for (const item of preparedItems) {
+      for (const item of [...preparedItems].sort((a, b) => a.productId - b.productId)) {
         await this.inventoriesService.adjustStock(manager, {
           locationId: store.id,
           productId: item.productId,
@@ -269,9 +274,10 @@ export class SalesService {
       }
 
       return saved;
-    });
+      },
+    );
 
-    return this.findOne(sale.id, user);
+    return this.findOne(id, user);
   }
 
   /**
@@ -285,33 +291,34 @@ export class SalesService {
    * kiểm toán, vì thao tác này vừa hoàn tồn vừa loại phiếu khỏi doanh thu.
    */
   async cancel(id: number, dto: CancelSaleDto, user: AuthUser) {
-    const sale = await this.saleRepository.findOne({
-      where: { id },
-      relations: { items: true },
-    });
-    if (!sale) {
-      throw new NotFoundException('Không tìm thấy phiếu bán hàng');
-    }
-
-    if (
-      user.role === Role.STORE_MANAGER &&
-      (!user.locationId || sale.storeId !== user.locationId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn chỉ được huỷ phiếu bán của cửa hàng mình',
-      );
-    }
-    if (sale.status !== SaleStatus.RECORDED) {
-      throw new BadRequestException('Chỉ huỷ được phiếu bán đã ghi nhận');
-    }
-
     const reason = dto.reason.trim();
     if (reason.length < 3) {
       throw new BadRequestException('Vui lòng nhập lý do huỷ phiếu');
     }
 
     await this.dataSource.transaction(async (manager) => {
-      for (const item of sale.items) {
+      const sale = await manager.findOne(Sale, {
+        where: { id },
+        relations: { items: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!sale) {
+        throw new NotFoundException('Không tìm thấy phiếu bán hàng');
+      }
+
+      if (
+        user.role === Role.STORE_MANAGER &&
+        (!user.locationId || sale.storeId !== user.locationId)
+      ) {
+        throw new ForbiddenException(
+          'Bạn chỉ được huỷ phiếu bán của cửa hàng mình',
+        );
+      }
+      if (sale.status !== SaleStatus.RECORDED) {
+        throw new BadRequestException('Chỉ huỷ được phiếu bán đã ghi nhận');
+      }
+
+      for (const item of sale.items.sort((a, b) => a.productId - b.productId)) {
         await this.inventoriesService.adjustStock(manager, {
           locationId: sale.storeId,
           productId: item.productId,
@@ -324,12 +331,15 @@ export class SalesService {
         });
       }
 
-      await manager.update(Sale, sale.id, {
+      const result = await manager.update(Sale, { id: sale.id, status: SaleStatus.RECORDED }, {
         status: SaleStatus.CANCELLED,
         cancelReason: reason,
         cancelledBy: user.id,
         cancelledAt: new Date(),
       });
+      if (result.affected !== 1) {
+        throw new BadRequestException('Phiếu bán đã được xử lý bởi yêu cầu khác');
+      }
     });
 
     return this.findOne(id, user);
@@ -502,23 +512,4 @@ export class SalesService {
     return new Date().toLocaleDateString('en-CA');
   }
 
-  /**
-   * Sinh mã phiếu bán theo ngày.
-   * Đếm số phiếu đã có trong ngày rồi cộng một; nếu hai quầy lưu cùng lúc và
-   * mã bị trùng, hàm sẽ thử lại với số thứ tự lớn hơn thay vì làm hỏng giao dịch.
-   */
-  private async generateCode(manager: EntityManager) {
-    const now = new Date();
-    const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(
-      2,
-      '0',
-    )}${String(now.getDate()).padStart(2, '0')}`;
-    const prefix = `BH${datePart}`;
-
-    const count = await manager.count(Sale, {
-      where: { code: Like(`${prefix}%`) },
-    });
-
-    return `${prefix}${String(count + 1).padStart(3, '0')}`;
-  }
 }

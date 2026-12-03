@@ -10,11 +10,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Like, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
+import { createIdempotently } from '../../common/idempotency/idempotency.service';
 import { LocationType } from '../../common/enums/location-type.enum';
 import { ReturnStatus } from '../../common/enums/return-status.enum';
 import { Role } from '../../common/enums/role.enum';
+import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
 import { AuthUser } from '../../decorators/current-user.decorator';
 import { Location } from '../../entities/location.entity';
@@ -135,7 +137,7 @@ export class ReturnsService {
    * Tạo phiếu ở trạng thái PENDING chỉ ghi nhận yêu cầu; tồn kho cửa hàng và kho
    * trung tâm chỉ thay đổi sau khi kho duyệt và xác nhận đã nhận hàng thực tế.
    */
-  async create(dto: CreateReturnDto, user: AuthUser) {
+  async create(dto: CreateReturnDto, user: AuthUser, idempotencyKey?: string) {
     if (!user.locationId) {
       throw new BadRequestException('Tài khoản chưa được gán cửa hàng');
     }
@@ -157,8 +159,11 @@ export class ReturnsService {
 
     const preparedItems = await this.prepareItems(dto);
 
-    const stockReturn = await this.dataSource.transaction(async (manager) => {
-      const code = await this.generateCode(manager);
+    const id = await createIdempotently(
+      this.dataSource,
+      { scope: 'returns:create', actorId: user.id, key: idempotencyKey, payload: dto },
+      async (manager) => {
+      const code = await generateDocumentCode(manager, StockReturn, 'PT');
       const entity = manager.create(StockReturn, {
         code,
         storeId: store.id,
@@ -172,26 +177,21 @@ export class ReturnsService {
         ),
       });
       return manager.save(entity);
-    });
+      },
+    );
 
-    return this.findOne(stockReturn.id, user);
+    return this.findOne(id, user);
   }
 
   /** Duyệt phiếu trả và trừ tồn cửa hàng trong transaction. */
   async approve(id: number, user: AuthUser) {
-    const stockReturn = await this.returnRepository.findOne({
-      where: { id },
-      relations: { items: true },
-    });
-    if (!stockReturn) {
-      throw new NotFoundException('Không tìm thấy phiếu trả hàng');
-    }
-    if (stockReturn.status !== ReturnStatus.PENDING) {
-      throw new BadRequestException('Chỉ duyệt được phiếu đang chờ duyệt');
-    }
-
     await this.dataSource.transaction(async (manager) => {
-      for (const item of stockReturn.items) {
+      const stockReturn = await this.lockReturn(manager, id);
+      if (stockReturn.status !== ReturnStatus.PENDING) {
+        throw new BadRequestException('Chỉ duyệt được phiếu đang chờ duyệt');
+      }
+      const items = await this.findReturnItems(manager, id);
+      for (const item of items) {
         await this.inventoriesService.adjustStock(manager, {
           locationId: stockReturn.storeId,
           productId: item.productId,
@@ -215,67 +215,52 @@ export class ReturnsService {
   }
 
   async reject(id: number, dto: RejectReturnDto, user: AuthUser) {
-    const stockReturn = await this.returnRepository.findOne({
-      where: { id },
+    await this.dataSource.transaction(async (manager) => {
+      const stockReturn = await this.lockReturn(manager, id);
+      if (stockReturn.status !== ReturnStatus.PENDING) {
+        throw new BadRequestException('Chỉ từ chối được phiếu đang chờ duyệt');
+      }
+      await manager.update(StockReturn, id, {
+        status: ReturnStatus.REJECTED,
+        rejectReason: dto.reason,
+        approvedBy: user.id,
+        approvedAt: new Date(),
+      });
     });
-    if (!stockReturn) {
-      throw new NotFoundException('Không tìm thấy phiếu trả hàng');
-    }
-    if (stockReturn.status !== ReturnStatus.PENDING) {
-      throw new BadRequestException('Chỉ từ chối được phiếu đang chờ duyệt');
-    }
-
-    stockReturn.status = ReturnStatus.REJECTED;
-    stockReturn.rejectReason = dto.reason;
-    stockReturn.approvedBy = user.id;
-    stockReturn.approvedAt = new Date();
-    await this.returnRepository.save(stockReturn);
 
     return this.findOne(id, user);
   }
 
   async confirm(id: number, dto: ConfirmReturnDto, user: AuthUser) {
-    const stockReturn = await this.returnRepository.findOne({
-      where: { id },
-      relations: { items: true },
-    });
-    if (!stockReturn) {
-      throw new NotFoundException('Không tìm thấy phiếu trả hàng');
-    }
-    if (stockReturn.status !== ReturnStatus.APPROVED) {
-      throw new BadRequestException(
-        'Chỉ xác nhận nhận hàng cho phiếu đã được duyệt',
-      );
-    }
-
-    const confirmations = new Map(
-      (dto.items ?? []).map((item) => [item.itemId, item]),
-    );
-
     await this.dataSource.transaction(async (manager) => {
-      for (const item of stockReturn.items) {
-        const confirmation = confirmations.get(item.id);
-        const received = confirmation?.receivedQuantity ?? item.quantity;
+      const stockReturn = await this.lockReturn(manager, id);
+      if (stockReturn.status !== ReturnStatus.APPROVED) {
+        throw new BadRequestException(
+          'Chỉ xác nhận nhận hàng cho phiếu đã được duyệt',
+        );
+      }
 
-        if (received < 0 || received > item.quantity) {
+      const items = await this.findReturnItems(manager, id);
+      const confirmations = new Map((dto.items ?? []).map((item) => [item.itemId, item]));
+      if (confirmations.size !== items.length || dto.items?.length !== items.length) {
+        throw new BadRequestException(
+          'Vui lòng gửi số lượng thực nhận cho tất cả dòng hàng',
+        );
+      }
+
+      for (const item of items) {
+        const confirmation = confirmations.get(item.id);
+        const received = confirmation?.receivedQuantity;
+
+        if (received == null || !Number.isFinite(received) || received < 0 || received > item.quantity) {
           throw new BadRequestException(
             `Số lượng thực nhận của sản phẩm #${item.productId} phải từ 0 đến ${item.quantity}`,
           );
         }
 
-        const productUnit = await this.productUnitRepository.findOne({
-          where: { productId: item.productId, unitId: item.unitId },
-        });
-        if (!productUnit) {
-          throw new BadRequestException(
-            `Không tìm thấy cấu hình đơn vị của sản phẩm #${item.productId}`,
-          );
-        }
-
-        const receivedBaseQuantity = toBaseQuantity(
-          received,
-          productUnit.factor,
-        );
+        const receivedBaseQuantity = item.baseQuantity > 0
+          ? toBaseQuantity(received, item.baseQuantity / item.quantity)
+          : 0;
 
         item.receivedQuantity = received;
         item.receivedBaseQuantity = receivedBaseQuantity;
@@ -283,6 +268,7 @@ export class ReturnsService {
           item.note = confirmation.note;
         }
 
+        if (receivedBaseQuantity === 0) continue;
         await this.inventoriesService.adjustStock(manager, {
           locationId: stockReturn.warehouseId,
           productId: item.productId,
@@ -295,7 +281,7 @@ export class ReturnsService {
         });
       }
 
-      await manager.save(StockReturnItem, stockReturn.items);
+      await manager.save(StockReturnItem, items);
       await manager.update(StockReturn, stockReturn.id, {
         status: ReturnStatus.RECEIVED,
         receivedBy: user.id,
@@ -308,27 +294,50 @@ export class ReturnsService {
   }
 
   async cancel(id: number, user: AuthUser) {
-    const stockReturn = await this.returnRepository.findOne({ where: { id } });
+    await this.dataSource.transaction(async (manager) => {
+      const stockReturn = await this.lockReturn(manager, id);
+
+      if (
+        user.role === Role.STORE_MANAGER &&
+        (!user.locationId || stockReturn.storeId !== user.locationId)
+      ) {
+        throw new ForbiddenException(
+          'Bạn chỉ được huỷ phiếu trả của cửa hàng mình',
+        );
+      }
+      if (stockReturn.status !== ReturnStatus.PENDING) {
+        throw new BadRequestException('Chỉ huỷ được phiếu đang chờ duyệt');
+      }
+
+      const result = await manager.update(
+        StockReturn,
+        { id, status: ReturnStatus.PENDING },
+        { status: ReturnStatus.CANCELLED },
+      );
+      if (result.affected !== 1) {
+        throw new BadRequestException('Phiếu trả đã được xử lý bởi yêu cầu khác');
+      }
+    });
+
+    return this.findOne(id, user);
+  }
+
+  private async lockReturn(manager: EntityManager, id: number) {
+    const stockReturn = await manager.findOne(StockReturn, {
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
     if (!stockReturn) {
       throw new NotFoundException('Không tìm thấy phiếu trả hàng');
     }
+    return stockReturn;
+  }
 
-    if (
-      user.role === Role.STORE_MANAGER &&
-      (!user.locationId || stockReturn.storeId !== user.locationId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn chỉ được huỷ phiếu trả của cửa hàng mình',
-      );
-    }
-    if (stockReturn.status !== ReturnStatus.PENDING) {
-      throw new BadRequestException('Chỉ huỷ được phiếu đang chờ duyệt');
-    }
-
-    stockReturn.status = ReturnStatus.CANCELLED;
-    await this.returnRepository.save(stockReturn);
-
-    return this.findOne(id, user);
+  private findReturnItems(manager: EntityManager, returnId: number) {
+    return manager.find(StockReturnItem, {
+      where: { returnId },
+      order: { productId: 'ASC', id: 'ASC' },
+    });
   }
 
   private async prepareItems(dto: CreateReturnDto) {
@@ -380,18 +389,4 @@ export class ReturnsService {
     }
   }
 
-  private async generateCode(manager: EntityManager) {
-    const now = new Date();
-    const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(
-      2,
-      '0',
-    )}${String(now.getDate()).padStart(2, '0')}`;
-    const prefix = `PT${datePart}`;
-
-    const count = await manager.count(StockReturn, {
-      where: { code: Like(`${prefix}%`) },
-    });
-
-    return `${prefix}${String(count + 1).padStart(3, '0')}`;
-  }
 }

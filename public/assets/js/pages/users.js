@@ -15,6 +15,7 @@ import {
   escapeHtml,
   roleBadge,
   closeModal,
+  lockSubmitForm,
   openModal,
   renderPagination,
   toast,
@@ -73,8 +74,8 @@ async function loadUsers() {
           <td>${item.location ? escapeHtml(item.location.name) : '<span class="text-secondary">—</span>'}</td>
           <td>${activeBadge(item.isActive)}</td>
           <td class="text-end">
-            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-user-edit="${item.id}" title="Sửa">${icon('pencil')}</button>
-            ${canDelete ? `<button class="btn btn-outline-danger btn-icon" type="button" data-user-delete="${item.id}" title="Xoá">${icon('trash-2')}</button>` : ''}
+            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-user-edit="${item.id}" aria-label="Sửa tài khoản ${escapeHtml(item.username)}" title="Sửa">${icon('pencil')}</button>
+            ${canDelete ? `<button class="btn btn-outline-danger btn-icon" type="button" data-user-delete="${item.id}" aria-label="Xoá tài khoản ${escapeHtml(item.username)}" title="Xoá">${icon('trash-2')}</button>` : ''}
           </td>
         </tr>`;
       }).join('');
@@ -103,19 +104,23 @@ function bindRowActions(items) {
         return;
       }
       const item = items.find((entry) => entry.id === id);
-      const yes = await confirmDialog({
-        title: 'Xoá người dùng',
-        message: `Xoá tài khoản “${item?.username || ''}”? Hành động này không thể hoàn tác.`,
-        confirmText: 'Xoá',
-        variant: 'danger',
-      });
-      if (!yes) return;
+      const unlock = lockSubmitForm(button.parentElement, button);
+      if (!unlock) return;
       try {
+        const yes = await confirmDialog({
+          title: 'Xoá người dùng',
+          message: `Xoá tài khoản “${item?.username || ''}”? Hành động này không thể hoàn tác.`,
+          confirmText: 'Xoá',
+          variant: 'danger',
+        });
+        if (!yes) return;
         await api.delete(`/users/${id}`);
         toast('Đã xoá người dùng', 'success');
         await loadUsers();
       } catch (error) {
         toast(error.message, 'error');
+      } finally {
+        unlock();
       }
     });
   });
@@ -218,6 +223,8 @@ function bindForm() {
       body.password = form.elements.password.value;
     }
 
+    const unlock = lockSubmitForm(form);
+    if (!unlock) return;
     try {
       if (id) await api.patch(`/users/${id}`, body);
       else await api.post('/users', body);
@@ -226,7 +233,7 @@ function bindForm() {
       await loadUsers();
     } catch (error) {
       toast(error.message, 'error');
-    }
+    } finally { unlock(); }
   });
 }
 

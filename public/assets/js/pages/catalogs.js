@@ -14,6 +14,7 @@ import {
   emptyRow,
   escapeHtml,
   formatDate,
+  lockSubmitForm,
   openModal,
   closeModal,
   renderPagination,
@@ -85,8 +86,8 @@ async function loadCategories() {
             <td><strong>${escapeHtml(item.name)}</strong></td>
             <td class="text-secondary">${escapeHtml(item.description || '—')}</td>
             ${editable ? `<td class="text-end">
-              <button class="btn btn-outline-primary btn-icon me-1" type="button" data-category-edit="${item.id}" title="Sửa">${icon('pencil')}</button>
-              <button class="btn btn-outline-danger btn-icon" type="button" data-category-delete="${item.id}" title="Xoá">${icon('trash-2')}</button>
+              <button class="btn btn-outline-primary btn-icon me-1" type="button" data-category-edit="${item.id}" aria-label="Sửa nhóm hàng ${escapeHtml(item.name)}" title="Sửa">${icon('pencil')}</button>
+              <button class="btn btn-outline-danger btn-icon" type="button" data-category-delete="${item.id}" aria-label="Xoá nhóm hàng ${escapeHtml(item.name)}" title="Xoá">${icon('trash-2')}</button>
             </td>` : ''}
           </tr>`,
         )
@@ -121,19 +122,23 @@ function bindCategoryActions(items) {
     button.addEventListener('click', async () => {
       const id = Number(button.dataset.categoryDelete);
       const item = items.find((entry) => entry.id === id);
-      const yes = await confirmDialog({
-        title: 'Xoá nhóm hàng',
-        message: `Xoá nhóm hàng “${item?.name || ''}”? Danh mục đang được sản phẩm sử dụng có thể không thể xoá.`,
-        confirmText: 'Xoá',
-        variant: 'danger',
-      });
-      if (!yes) return;
+      const unlock = lockSubmitForm(button.parentElement, button);
+      if (!unlock) return;
       try {
+        const yes = await confirmDialog({
+          title: 'Xoá nhóm hàng',
+          message: `Xoá nhóm hàng “${item?.name || ''}”? Danh mục đang được sản phẩm sử dụng có thể không thể xoá.`,
+          confirmText: 'Xoá',
+          variant: 'danger',
+        });
+        if (!yes) return;
         await api.delete(`/categories/${id}`);
         toast('Đã xoá nhóm hàng', 'success');
         await loadCategories();
       } catch (error) {
         toast(error.message, 'error');
+      } finally {
+        unlock();
       }
     });
   });
@@ -165,8 +170,8 @@ async function loadUnits() {
           <td><strong>${escapeHtml(item.name)}</strong></td>
           <td class="text-secondary">${formatDate(item.createdAt)}</td>
           ${editable ? `<td class="text-end">
-            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-unit-edit="${item.id}" title="Sửa">${icon('pencil')}</button>
-            <button class="btn btn-outline-danger btn-icon" type="button" data-unit-delete="${item.id}" title="Xoá">${icon('trash-2')}</button>
+            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-unit-edit="${item.id}" aria-label="Sửa đơn vị ${escapeHtml(item.name)}" title="Sửa">${icon('pencil')}</button>
+            <button class="btn btn-outline-danger btn-icon" type="button" data-unit-delete="${item.id}" aria-label="Xoá đơn vị ${escapeHtml(item.name)}" title="Xoá">${icon('trash-2')}</button>
           </td>` : ''}
         </tr>`)
         .join('');
@@ -199,19 +204,23 @@ function bindUnitActions(items) {
     button.addEventListener('click', async () => {
       const id = Number(button.dataset.unitDelete);
       const item = items.find((entry) => entry.id === id);
-      const yes = await confirmDialog({
-        title: 'Xoá đơn vị tính',
-        message: `Xoá đơn vị tính “${item?.name || ''}”? Đơn vị đang dùng trong sản phẩm hoặc tồn kho có thể không thể xoá.`,
-        confirmText: 'Xoá',
-        variant: 'danger',
-      });
-      if (!yes) return;
+      const unlock = lockSubmitForm(button.parentElement, button);
+      if (!unlock) return;
       try {
+        const yes = await confirmDialog({
+          title: 'Xoá đơn vị tính',
+          message: `Xoá đơn vị tính “${item?.name || ''}”? Đơn vị đang dùng trong sản phẩm hoặc tồn kho có thể không thể xoá.`,
+          confirmText: 'Xoá',
+          variant: 'danger',
+        });
+        if (!yes) return;
         await api.delete(`/units/${id}`);
         toast('Đã xoá đơn vị tính', 'success');
         await loadUnits();
       } catch (error) {
         toast(error.message, 'error');
+      } finally {
+        unlock();
       }
     });
   });
@@ -250,8 +259,8 @@ async function loadLocations() {
           <td>${escapeHtml(item.phone || '—')}</td>
           <td>${activeBadge(item.isActive)}</td>
           ${editable ? `<td class="text-end">
-            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-location-edit="${item.id}" title="Sửa">${icon('pencil')}</button>
-            <button class="btn btn-outline-danger btn-icon" type="button" data-location-delete="${item.id}" title="Xoá">${icon('trash-2')}</button>
+            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-location-edit="${item.id}" aria-label="Sửa địa điểm ${escapeHtml(item.code)}" title="Sửa">${icon('pencil')}</button>
+            <button class="btn btn-outline-danger btn-icon" type="button" data-location-delete="${item.id}" aria-label="Xoá địa điểm ${escapeHtml(item.code)}" title="Xoá">${icon('trash-2')}</button>
           </td>` : ''}
         </tr>`)
         .join('');
@@ -289,19 +298,23 @@ function bindLocationActions(items) {
     button.addEventListener('click', async () => {
       const id = Number(button.dataset.locationDelete);
       const item = items.find((entry) => entry.id === id);
-      const yes = await confirmDialog({
-        title: 'Xoá kho/cửa hàng',
-        message: `Xoá địa điểm “${item?.name || ''}”? Dữ liệu tồn kho hoặc nghiệp vụ liên quan có thể ngăn việc xoá.`,
-        confirmText: 'Xoá',
-        variant: 'danger',
-      });
-      if (!yes) return;
+      const unlock = lockSubmitForm(button.parentElement, button);
+      if (!unlock) return;
       try {
+        const yes = await confirmDialog({
+          title: 'Xoá kho/cửa hàng',
+          message: `Xoá địa điểm “${item?.name || ''}”? Dữ liệu tồn kho hoặc nghiệp vụ liên quan có thể ngăn việc xoá.`,
+          confirmText: 'Xoá',
+          variant: 'danger',
+        });
+        if (!yes) return;
         await api.delete(`/locations/${id}`);
         toast('Đã xoá kho/cửa hàng', 'success');
         await loadLocations();
       } catch (error) {
         toast(error.message, 'error');
+      } finally {
+        unlock();
       }
     });
   });
@@ -326,6 +339,8 @@ function bindForms(editable) {
     const form = event.currentTarget;
     const id = form.elements.id.value;
     const body = { name: form.elements.name.value.trim(), description: form.elements.description.value.trim() || undefined };
+    const unlock = lockSubmitForm(form);
+    if (!unlock) return;
     try {
       if (id) await api.patch(`/categories/${id}`, body);
       else await api.post('/categories', body);
@@ -334,7 +349,7 @@ function bindForms(editable) {
       await loadCategories();
     } catch (error) {
       toast(error.message, 'error');
-    }
+    } finally { unlock(); }
   });
 
   document.getElementById('unit-create').addEventListener('click', () => {
@@ -349,6 +364,8 @@ function bindForms(editable) {
     const form = event.currentTarget;
     const id = form.elements.id.value;
     const body = { name: form.elements.name.value.trim() };
+    const unlock = lockSubmitForm(form);
+    if (!unlock) return;
     try {
       if (id) await api.patch(`/units/${id}`, body);
       else await api.post('/units', body);
@@ -357,7 +374,7 @@ function bindForms(editable) {
       await loadUnits();
     } catch (error) {
       toast(error.message, 'error');
-    }
+    } finally { unlock(); }
   });
 
   document.getElementById('location-create').addEventListener('click', () => {
@@ -381,6 +398,8 @@ function bindForms(editable) {
       phone: form.elements.phone.value.trim() || undefined,
       isActive: form.elements.isActive.checked,
     };
+    const unlock = lockSubmitForm(form);
+    if (!unlock) return;
     try {
       if (id) await api.patch(`/locations/${id}`, body);
       else await api.post('/locations', body);
@@ -389,7 +408,7 @@ function bindForms(editable) {
       await loadLocations();
     } catch (error) {
       toast(error.message, 'error');
-    }
+    } finally { unlock(); }
   });
 }
 

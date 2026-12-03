@@ -8,6 +8,7 @@ import { requireAuth, isStoreSide } from '../auth.js';
 import { mountLayout } from '../layout.js';
 import { api } from '../api.js';
 import { activeBadge, debounce, emptyRow, escapeHtml, formatDateTime, formatNumber, renderPagination, showLoading, toast } from '../ui.js';
+import { readListPage, restoreQueryFilters, syncListUrl } from '../url-state.js';
 
 // Bảng nhãn loại giao dịch. Phải khai báo trước khối await ở đầu tệp vì
 // loadHistory() dùng tới nó ngay khi trang vừa nạp.
@@ -24,19 +25,36 @@ function historyTypeLabel(type) {
   return `<span class="erp-badge erp-badge--gray">${escapeHtml(HISTORY_TYPE_LABELS[type] || type || '—')}</span>`;
 }
 
-let inventoryPage = 1;
-let historyPage = 1;
+let inventoryPage = readListPage('inventoryPage');
+let historyPage = readListPage('historyPage');
+const requestedPage = readListPage();
+const requestedTab = new URLSearchParams(window.location.search).get('tab') === 'history' ? 'history' : 'inventory';
+const inventoryUrlFilters = {
+  search: '#inventory-search',
+  store: '#inventory-location',
+  low: '#inventory-low',
+  historySearch: '#history-search',
+  historyStore: '#history-location',
+  type: '#history-type',
+};
 
 try {
   const profile = await requireAuth();
   mountLayout(profile, { title: 'Tồn kho', breadcrumb: 'Kho / Tồn kho' });
   await loadLocationFilters(profile);
+  restoreQueryFilters(inventoryUrlFilters);
   // Nhân viên bán hàng không có quyền xem lịch sử giao dịch kho.
   const canSeeHistory = profile.role !== 'STORE_STAFF';
+  if (canSeeHistory && requestedTab === 'history') historyPage = requestedPage;
+  else inventoryPage = requestedPage;
+  if (canSeeHistory && requestedTab === 'history') {
+    bootstrap.Tab.getOrCreateInstance(document.getElementById('history-tab-toggle')).show();
+  }
   if (canSeeHistory) await loadHistory();
   else hideHistoryTab();
   await loadInventories();
   bindFilters(canSeeHistory);
+  bindTabState(canSeeHistory);
 } catch (error) {
   toast(error.message || 'Không thể tải tồn kho', 'error');
 }
@@ -68,6 +86,7 @@ function fillLocationSelects(locations) {
 }
 
 async function loadInventories() {
+  syncInventoryUrl();
   const rows = document.getElementById('inventory-rows');
   showLoading(rows, 'Đang tải số tồn…');
   const search = document.getElementById('inventory-search').value.trim();
@@ -107,6 +126,7 @@ async function loadInventories() {
 }
 
 async function loadHistory() {
+  syncInventoryUrl();
   const rows = document.getElementById('history-rows');
   if (!rows) return;
   showLoading(rows, 'Đang tải lịch sử…');
@@ -154,4 +174,23 @@ function bindFilters(canSeeHistory = true) {
   document.getElementById('history-search')?.addEventListener('input', debounce(() => { historyPage = 1; loadHistory(); }, 300));
   document.getElementById('history-location')?.addEventListener('change', () => { historyPage = 1; loadHistory(); });
   document.getElementById('history-type')?.addEventListener('change', () => { historyPage = 1; loadHistory(); });
+}
+
+function bindTabState(canSeeHistory) {
+  document.getElementById('inventory-tab-toggle')?.addEventListener('shown.bs.tab', syncInventoryUrl);
+  document.getElementById('history-tab-toggle')?.addEventListener('shown.bs.tab', syncInventoryUrl);
+  if (!canSeeHistory) return;
+}
+
+function syncInventoryUrl() {
+  const activeHistory = document.getElementById('history-tab')?.classList.contains('active') || false;
+  syncListUrl({
+    filters: inventoryUrlFilters,
+    page: activeHistory ? historyPage : inventoryPage,
+    extra: {
+      tab: activeHistory ? 'history' : 'inventory',
+      inventoryPage,
+      historyPage,
+    },
+  });
 }

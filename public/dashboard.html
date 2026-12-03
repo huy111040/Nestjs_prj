@@ -8,11 +8,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Đang tải… · ERP Tạp hoá</title>
-    <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
     <link rel="stylesheet" href="/assets/css/main.css" />
+    <link rel="stylesheet" href="/assets/css/components.css" />
     <script src="/assets/js/boot.js"></script>
   </head>
   <body data-page="dashboard">
+    <a class="visually-hidden-focusable" href="#page-content">Bỏ qua đến nội dung chính</a>
     <aside class="erp-sidebar" id="erp-sidebar"></aside>
     <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
     <div class="erp-main">
@@ -24,6 +25,25 @@
             <p>Số liệu vận hành và hiệu quả kho/cửa hàng.</p>
           </div>
         </div>
+        <section class="erp-dashboard-opening" aria-labelledby="dashboard-opening-title">
+          <div class="erp-dashboard-opening__copy">
+            <span class="erp-dashboard-opening__label">Điều hành chuỗi</span>
+            <h2 id="dashboard-opening-title">Hàng vào kho. Hàng ra cửa hàng.</h2>
+            <p>Theo dõi doanh thu, mặt hàng bán chạy và các phiếu đang chờ xử lý.</p>
+          </div>
+          <svg
+            class="erp-dashboard-opening__illustration"
+            viewBox="0 0 256 144"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M14 120h228M34 114V46l51-28 51 28v68M53 58h64M53 78h64M53 98h64" />
+            <path d="M112 46V28h73v86M134 48h30M134 68h30M134 88h30" />
+            <path d="m177 88 18-10 18 10v27h-36V88ZM180 88h30M195 78v37" />
+            <path d="m25 101 21-12 21 12v19H25v-19ZM28 101h36M46 89v31" />
+            <path d="M14 126h228" />
+          </svg>
+        </section>
         <div id="dashboard-content">
           <div class="erp-loading">
             <div class="spinner-border"></div>

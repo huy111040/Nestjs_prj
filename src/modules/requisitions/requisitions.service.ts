@@ -14,10 +14,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Like, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { LocationType } from '../../common/enums/location-type.enum';
+import { createIdempotently } from '../../common/idempotency/idempotency.service';
 import { RequisitionStatus } from '../../common/enums/requisition-status.enum';
 import { Role } from '../../common/enums/role.enum';
+import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
 import { AuthUser } from '../../decorators/current-user.decorator';
 import { Location } from '../../entities/location.entity';
@@ -128,7 +130,7 @@ export class RequisitionsService {
    * Quản lý cửa hàng không thể tự chỉ định cửa hàng khác trong request; cửa hàng
    * được lấy từ locationId của tài khoản để tránh tạo đề nghị sai phạm vi.
    */
-  async create(dto: CreateRequisitionDto, user: AuthUser) {
+  async create(dto: CreateRequisitionDto, user: AuthUser, idempotencyKey?: string) {
     if (!user.locationId) {
       throw new BadRequestException('Tài khoản chưa được gán cửa hàng');
     }
@@ -142,8 +144,11 @@ export class RequisitionsService {
 
     const preparedItems = await this.prepareItems(dto);
 
-    const requisition = await this.dataSource.transaction(async (manager) => {
-      const code = await this.generateCode(manager);
+    const id = await createIdempotently(
+      this.dataSource,
+      { scope: 'requisitions:create', actorId: user.id, key: idempotencyKey, payload: dto },
+      async (manager) => {
+      const code = await generateDocumentCode(manager, Requisition, 'DN');
       const entity = manager.create(Requisition, {
         code,
         storeId: store.id,
@@ -155,9 +160,10 @@ export class RequisitionsService {
         ),
       });
       return manager.save(entity);
-    });
+      },
+    );
 
-    return this.findOne(requisition.id, user);
+    return this.findOne(id, user);
   }
 
   /**
@@ -166,95 +172,105 @@ export class RequisitionsService {
    * mới được dùng làm cơ sở tạo phiếu xuất; bước này không tự tạo phiếu xuất.
    */
   async approve(id: number, dto: ApproveRequisitionDto, user: AuthUser) {
-    const requisition = await this.requisitionRepository.findOne({
-      where: { id },
-      relations: { items: true },
-    });
-    if (!requisition) {
-      throw new NotFoundException('Không tìm thấy đề nghị cấp hàng');
-    }
-    if (requisition.status !== RequisitionStatus.PENDING) {
-      throw new BadRequestException('Chỉ duyệt được đề nghị đang chờ duyệt');
-    }
+    await this.dataSource.transaction(async (manager) => {
+      const requisition = await this.lockRequisition(manager, id);
+      if (requisition.status !== RequisitionStatus.PENDING) {
+        throw new BadRequestException('Chỉ duyệt được đề nghị đang chờ duyệt');
+      }
 
-    const overrides = new Map(
-      (dto.items ?? []).map((item) => [item.itemId, item.approvedQuantity]),
-    );
+      const overrides = new Map(
+        (dto.items ?? []).map((item) => [item.itemId, item.approvedQuantity]),
+      );
+      const items = await manager.findBy(RequisitionItem, { requisitionId: id });
+      let totalApprovedQuantity = 0;
+      for (const item of items) {
+        const approved = overrides.get(item.id) ?? item.quantity;
+        if (approved < 0 || approved > item.quantity) {
+          throw new BadRequestException(
+            `Số lượng duyệt của sản phẩm #${item.productId} phải từ 0 đến ${item.quantity}`,
+          );
+        }
+        totalApprovedQuantity += approved;
 
-    for (const item of requisition.items) {
-      const approved = overrides.get(item.id) ?? item.quantity;
-      if (approved < 0 || approved > item.quantity) {
+        const productUnit = await manager.findOneBy(ProductUnit, {
+          productId: item.productId,
+          unitId: item.unitId,
+        });
+        if (!productUnit) {
+          throw new BadRequestException(
+            `Không tìm thấy cấu hình đơn vị của sản phẩm #${item.productId}`,
+          );
+        }
+        item.approvedQuantity = approved;
+        item.approvedBaseQuantity = toBaseQuantity(approved, productUnit.factor);
+      }
+
+      if (totalApprovedQuantity <= 0) {
         throw new BadRequestException(
-          `Số lượng duyệt của sản phẩm #${item.productId} phải từ 0 đến ${item.quantity}`,
+          'Không thể duyệt đề nghị với tổng số lượng bằng 0. Vui lòng chọn “Từ chối đề nghị” nếu không cấp hàng.',
         );
       }
 
-      const productUnit = await this.productUnitRepository.findOne({
-        where: { productId: item.productId, unitId: item.unitId },
+      await manager.save(RequisitionItem, items);
+      await manager.update(Requisition, id, {
+        status: RequisitionStatus.APPROVED,
+        approvedBy: user.id,
+        approvedAt: new Date(),
+        rejectReason: null,
       });
-      if (!productUnit) {
-        throw new BadRequestException(
-          `Không tìm thấy cấu hình đơn vị của sản phẩm #${item.productId}`,
-        );
-      }
-
-      item.approvedQuantity = approved;
-      item.approvedBaseQuantity = toBaseQuantity(approved, productUnit.factor);
-    }
-
-    requisition.status = RequisitionStatus.APPROVED;
-    requisition.approvedBy = user.id;
-    requisition.approvedAt = new Date();
-    requisition.rejectReason = null;
-    await this.requisitionRepository.save(requisition);
+    });
 
     return this.findOne(id, user);
   }
 
   async reject(id: number, dto: RejectRequisitionDto, user: AuthUser) {
-    const requisition = await this.requisitionRepository.findOne({
-      where: { id },
+    await this.dataSource.transaction(async (manager) => {
+      const requisition = await this.lockRequisition(manager, id);
+      if (requisition.status !== RequisitionStatus.PENDING) {
+        throw new BadRequestException('Chỉ từ chối được đề nghị đang chờ duyệt');
+      }
+      await manager.update(Requisition, id, {
+        status: RequisitionStatus.REJECTED,
+        rejectReason: dto.reason,
+        approvedBy: user.id,
+        approvedAt: new Date(),
+      });
     });
-    if (!requisition) {
-      throw new NotFoundException('Không tìm thấy đề nghị cấp hàng');
-    }
-    if (requisition.status !== RequisitionStatus.PENDING) {
-      throw new BadRequestException('Chỉ từ chối được đề nghị đang chờ duyệt');
-    }
-
-    requisition.status = RequisitionStatus.REJECTED;
-    requisition.rejectReason = dto.reason;
-    requisition.approvedBy = user.id;
-    requisition.approvedAt = new Date();
-    await this.requisitionRepository.save(requisition);
 
     return this.findOne(id, user);
   }
 
   async cancel(id: number, user: AuthUser) {
-    const requisition = await this.requisitionRepository.findOne({
+    await this.dataSource.transaction(async (manager) => {
+      const requisition = await this.lockRequisition(manager, id);
+      if (
+        user.role === Role.STORE_MANAGER &&
+        (!user.locationId || requisition.storeId !== user.locationId)
+      ) {
+        throw new ForbiddenException(
+          'Bạn chỉ được huỷ đề nghị của cửa hàng mình',
+        );
+      }
+      if (requisition.status !== RequisitionStatus.PENDING) {
+        throw new BadRequestException('Chỉ huỷ được đề nghị đang chờ duyệt');
+      }
+      await manager.update(Requisition, id, {
+        status: RequisitionStatus.CANCELLED,
+      });
+    });
+
+    return this.findOne(id, user);
+  }
+
+  private async lockRequisition(manager: EntityManager, id: number) {
+    const requisition = await manager.findOne(Requisition, {
       where: { id },
+      lock: { mode: 'pessimistic_write' },
     });
     if (!requisition) {
       throw new NotFoundException('Không tìm thấy đề nghị cấp hàng');
     }
-
-    if (
-      user.role === Role.STORE_MANAGER &&
-      (!user.locationId || requisition.storeId !== user.locationId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn chỉ được huỷ đề nghị của cửa hàng mình',
-      );
-    }
-    if (requisition.status !== RequisitionStatus.PENDING) {
-      throw new BadRequestException('Chỉ huỷ được đề nghị đang chờ duyệt');
-    }
-
-    requisition.status = RequisitionStatus.CANCELLED;
-    await this.requisitionRepository.save(requisition);
-
-    return this.findOne(id, user);
+    return requisition;
   }
 
   private async prepareItems(dto: CreateRequisitionDto) {
@@ -306,18 +322,4 @@ export class RequisitionsService {
     }
   }
 
-  private async generateCode(manager: EntityManager) {
-    const now = new Date();
-    const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(
-      2,
-      '0',
-    )}${String(now.getDate()).padStart(2, '0')}`;
-    const prefix = `DN${datePart}`;
-
-    const count = await manager.count(Requisition, {
-      where: { code: Like(`${prefix}%`) },
-    });
-
-    return `${prefix}${String(count + 1).padStart(3, '0')}`;
-  }
 }

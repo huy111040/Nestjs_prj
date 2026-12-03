@@ -10,6 +10,15 @@ const API_BASE = '/api';
 
 let refreshPromise = null;
 
+function createIdempotencyKey() {
+  if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
 function buildUrl(path, query) {
   const url = new URL(`${API_BASE}${path}`, window.location.origin);
   if (query) {
@@ -66,10 +75,18 @@ async function refreshSession() {
 async function request(path, options = {}, allowRetry = true) {
   const { method = 'GET', body, query, headers, ...rest } = options;
 
+  // Mọi thao tác ghi có thể bị gửi lại khi người dùng double-click hoặc khi
+  // phiên được refresh. Giữ cùng một khoá trong lần retry 401 để backend xử lý
+  // request theo cùng một idempotency key.
+  const requestHeaders = { ...(headers || {}) };
+  if (method !== 'GET' && !path.startsWith('/auth/') && !requestHeaders['Idempotency-Key']) {
+    requestHeaders['Idempotency-Key'] = createIdempotencyKey();
+  }
+
   const init = {
     method,
     credentials: 'include',
-    headers: { ...(headers || {}) },
+    headers: requestHeaders,
     ...rest,
   };
 
@@ -83,7 +100,7 @@ async function request(path, options = {}, allowRetry = true) {
   if (response.status === 401 && allowRetry && !path.startsWith('/auth/')) {
     const refreshed = await refreshSession();
     if (refreshed) {
-      return request(path, options, false);
+      return request(path, { ...options, headers: requestHeaders }, false);
     }
     redirectToLogin();
     throw Object.assign(new Error('Phiên đăng nhập đã hết hạn'), {
