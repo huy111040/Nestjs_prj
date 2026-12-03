@@ -164,6 +164,7 @@ describe('Flow audit P1 (HTTP + MySQL)', () => {
     })).toBe(1);
 
     const { body: partial } = await confirmDelivery(delivery.id, delivery.items[0].id, 1).expect(200);
+    expect(partial.status).toBe('PARTIALLY_RECEIVED');
     expect(partial.requisition.status).toBe('PARTIALLY_FULFILLED');
     expect(partial.canCreateSupplement).toBe(true);
 
@@ -230,6 +231,7 @@ describe('Flow audit P1 (HTTP + MySQL)', () => {
     expect(second.items[0].quantity).toBe(2.5);
     await approveDelivery(second.id).expect(200);
     const { body: partial } = await confirmDelivery(second.id, second.items[0].id, 2.4).expect(200);
+    expect(partial.status).toBe('PARTIALLY_RECEIVED');
     expect(partial.requisition.status).toBe('PARTIALLY_FULFILLED');
 
     const { body: final } = await supplementDelivery(delivery.id).expect(201);

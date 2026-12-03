@@ -201,7 +201,11 @@ export class DashboardService {
         'value',
       )
       .where('delivery.status IN (:...statuses)', {
-        statuses: [DeliveryStatus.APPROVED, DeliveryStatus.RECEIVED],
+        statuses: [
+          DeliveryStatus.APPROVED,
+          DeliveryStatus.PARTIALLY_RECEIVED,
+          DeliveryStatus.RECEIVED,
+        ],
       });
 
     if (storeId) {

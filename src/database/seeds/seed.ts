@@ -456,10 +456,15 @@ async function seed() {
     });
     await deliveryRepo.save(delivery);
 
-    const isOut = [DeliveryStatus.APPROVED, DeliveryStatus.RECEIVED].includes(
-      seed.status,
-    );
-    const isReceived = seed.status === DeliveryStatus.RECEIVED;
+    const isOut = [
+      DeliveryStatus.APPROVED,
+      DeliveryStatus.PARTIALLY_RECEIVED,
+      DeliveryStatus.RECEIVED,
+    ].includes(seed.status);
+    const isReceived = [
+      DeliveryStatus.PARTIALLY_RECEIVED,
+      DeliveryStatus.RECEIVED,
+    ].includes(seed.status);
 
     for (const item of seed.items) {
       const { product, unit, productUnit } = resolveProductUnit(

@@ -136,8 +136,8 @@ async function loadInventories({ silent = false } = {}) {
         <td>${escapeHtml(item.location?.name || '')}</td>
         <td><code>${escapeHtml(item.product?.sku || '')}</code></td>
         <td><strong>${escapeHtml(item.product?.name || '')}</strong></td>
-        <td>${escapeHtml(item.product?.baseUnit?.name || '')}</td>
         <td class="erp-num erp-money">${formatNumber(item.quantity)}</td>
+        <td>${escapeHtml(item.product?.baseUnit?.name || '')}</td>
         <td>${Number(item.quantity) < 20 ? '<span class="erp-badge erp-badge--amber">Tồn thấp</span>' : activeBadge(true)}</td>
       </tr>`).join('');
     }

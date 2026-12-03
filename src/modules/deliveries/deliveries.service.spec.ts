@@ -10,7 +10,11 @@ import { InventoriesService } from '../inventories/inventories.service';
 import { DeliveriesService } from './deliveries.service';
 
 describe('DeliveriesService supplement eligibility', () => {
-  function setUp(supplementStatus: DeliveryStatus, supplementReceived: number) {
+  function setUp(
+    supplementStatus: DeliveryStatus,
+    supplementReceived: number,
+    primaryStatus: DeliveryStatus = DeliveryStatus.PARTIALLY_RECEIVED,
+  ) {
     const item = { productId: 5, unitId: 7 };
     const approved = [
       { ...item, approvedQuantity: 0.3, approvedBaseQuantity: 0.3 },
@@ -19,7 +23,7 @@ describe('DeliveriesService supplement eligibility', () => {
     const primary = {
       id: 1,
       requisitionId: 4,
-      status: DeliveryStatus.RECEIVED,
+      status: primaryStatus,
       requisition: { items: approved },
       items: [{ ...item, receivedBaseQuantity: 0.2 }],
     };
@@ -58,7 +62,20 @@ describe('DeliveriesService supplement eligibility', () => {
   );
 
   it('allows another supplement after a short supplemental receipt', async () => {
-    const result = await setUp(DeliveryStatus.RECEIVED, 0.1).findOne(1, user);
+    const result = await setUp(DeliveryStatus.PARTIALLY_RECEIVED, 0.1).findOne(
+      1,
+      user,
+    );
+    expect(result.canCreateSupplement).toBe(true);
+    expect(result.openSupplement).toBeNull();
+  });
+
+  it('supports legacy primary deliveries stored as RECEIVED with shortages', async () => {
+    const result = await setUp(
+      DeliveryStatus.PARTIALLY_RECEIVED,
+      0.1,
+      DeliveryStatus.RECEIVED,
+    ).findOne(1, user);
     expect(result.canCreateSupplement).toBe(true);
     expect(result.openSupplement).toBeNull();
   });

@@ -159,7 +159,7 @@ export const deliverySeeds: DeliverySeed[] = [
     codeIndex: 2,
     requisitionIndex: 4,
     storeCode: 'CH01',
-    status: DeliveryStatus.RECEIVED,
+    status: DeliveryStatus.PARTIALLY_RECEIVED,
     note: 'Xuất hàng cho cửa hàng 1',
     createdBy: 'khohang',
     approvedBy: 'khohang',

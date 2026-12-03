@@ -141,6 +141,7 @@ const STATUS_MAP = {
   PENDING: { label: 'Chờ duyệt', tone: 'amber' },
   APPROVED: { label: 'Đã duyệt', tone: 'blue' },
   DELIVERY_CREATED: { label: 'Đã tạo phiếu xuất', tone: 'teal' },
+  PARTIALLY_RECEIVED: { label: 'Nhận thiếu', tone: 'amber' },
   RECEIVED: { label: 'Đã nhận', tone: 'green' },
   REJECTED: { label: 'Từ chối', tone: 'red' },
   CANCELLED: { label: 'Đã huỷ', tone: 'gray' },

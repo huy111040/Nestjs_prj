@@ -56,6 +56,18 @@ export class DeliveriesService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    const legacyDeliveries = await this.deliveryRepository.find({
+      where: { status: DeliveryStatus.RECEIVED },
+      relations: { items: true },
+    });
+    for (const delivery of legacyDeliveries) {
+      if (this.hasShortReceipt(delivery.items ?? [])) {
+        await this.deliveryRepository.update(delivery.id, {
+          status: DeliveryStatus.PARTIALLY_RECEIVED,
+        });
+      }
+    }
+
     const legacyRequisitions = await this.requisitionRepository.find({
       where: [
         { status: RequisitionStatus.FULFILLED },
@@ -80,7 +92,7 @@ export class DeliveriesService implements OnModuleInit {
           status = RequisitionStatus.DELIVERY_CREATED;
         } else if (primary?.status === DeliveryStatus.APPROVED) {
           status = RequisitionStatus.IN_TRANSIT;
-        } else if (primary?.status === DeliveryStatus.RECEIVED) {
+        } else if (this.isConfirmedStatus(primary?.status)) {
           const items = await manager.findBy(RequisitionItem, { requisitionId: id });
           const allDeliveries = [
             primary,
@@ -190,7 +202,7 @@ export class DeliveriesService implements OnModuleInit {
     }
 
     this.assertCanView(delivery, user);
-    if (delivery.status !== DeliveryStatus.RECEIVED || delivery.parentDeliveryId) {
+    if (!this.isConfirmedStatus(delivery.status) || delivery.parentDeliveryId) {
       return { ...delivery, canCreateSupplement: false, openSupplement: null };
     }
 
@@ -410,8 +422,11 @@ export class DeliveriesService implements OnModuleInit {
       }
 
       await manager.save(DeliveryItem, items);
+      const status = this.hasShortReceipt(items)
+        ? DeliveryStatus.PARTIALLY_RECEIVED
+        : DeliveryStatus.RECEIVED;
       await manager.update(Delivery, delivery.id, {
-        status: DeliveryStatus.RECEIVED,
+        status,
         receivedBy: user.id,
         receivedAt: new Date(),
         note: dto.note ?? delivery.note,
@@ -446,7 +461,7 @@ export class DeliveriesService implements OnModuleInit {
       async (manager) => {
       createdNow = true;
       const { delivery, requisition } = await this.lockDelivery(manager, id);
-      if (delivery.status !== DeliveryStatus.RECEIVED || delivery.parentDeliveryId) {
+      if (!this.isConfirmedStatus(delivery.status) || delivery.parentDeliveryId) {
         throw new BadRequestException(
           'Chỉ tạo phiếu bổ sung từ phiếu xuất chính đã được cửa hàng xác nhận',
         );
@@ -621,7 +636,7 @@ export class DeliveriesService implements OnModuleInit {
       quantities.set(key, total);
     }
     for (const delivery of deliveries) {
-      const received = delivery.status === DeliveryStatus.RECEIVED;
+      const received = this.isConfirmedStatus(delivery.status);
       if (!received && !(includeOpen && this.isOpenSupplement(delivery))) continue;
       for (const item of delivery.items) {
         const total = quantities.get(`${item.productId}:${item.unitId}`);
@@ -663,4 +678,18 @@ export class DeliveriesService implements OnModuleInit {
     await manager.update(Requisition, requisitionId, { status });
   }
 
+  private isConfirmedStatus(status?: DeliveryStatus) {
+    return (
+      status === DeliveryStatus.RECEIVED ||
+      status === DeliveryStatus.PARTIALLY_RECEIVED
+    );
+  }
+
+  private hasShortReceipt(items: DeliveryItem[]) {
+    return items.some(
+      (item) =>
+        Math.round(Number(item.receivedQuantity ?? item.quantity) * 1000) <
+        Math.round(Number(item.quantity) * 1000),
+    );
+  }
 }

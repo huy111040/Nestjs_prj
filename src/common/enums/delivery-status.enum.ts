@@ -10,7 +10,9 @@ export enum DeliveryStatus {
   PENDING = 'PENDING',
   /** Kho đã duyệt và đã trừ tồn kho trung tâm; đang chờ cửa hàng xác nhận thực nhận. */
   APPROVED = 'APPROVED',
-  /** Cửa hàng đã xác nhận số lượng thực nhận (kèm ghi chú thiếu/hỏng) và đã cộng tồn cửa hàng. */
+  /** Cửa hàng đã xác nhận thực nhận nhưng còn mặt hàng nhận thiếu so với số xuất. */
+  PARTIALLY_RECEIVED = 'PARTIALLY_RECEIVED',
+  /** Cửa hàng đã xác nhận nhận đủ số lượng xuất và đã cộng tồn cửa hàng. */
   RECEIVED = 'RECEIVED',
   /** Phiếu bị huỷ khi còn PENDING; tồn kho không thay đổi. */
   CANCELLED = 'CANCELLED',
