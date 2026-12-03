@@ -7,6 +7,7 @@ import { requireAuth } from '../auth.js';
 import { mountLayout } from '../layout.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
+import { formatDomainEventMessage, subscribeDomainEvents } from '../events.js';
 import {
   emptyRow,
   escapeHtml,
@@ -17,18 +18,20 @@ import {
 } from '../ui.js';
 
 const content = document.getElementById('dashboard-content');
+let profile;
 
 // Bảng màu cho biểu đồ cơ cấu nhóm hàng.
 const CHART_COLORS = ['#0d9488', '#2563eb', '#f59e0b', '#e11d48', '#7c3aed', '#0891b2'];
 
 try {
-  const profile = await requireAuth(['ADMIN', 'WAREHOUSE_MANAGER', 'STORE_MANAGER']);
+  profile = await requireAuth(['ADMIN', 'WAREHOUSE_MANAGER', 'STORE_MANAGER']);
   mountLayout(profile, {
     title: 'Tổng quan',
     breadcrumb: 'Trang chủ',
   });
 
   await loadDashboard();
+  subscribeDashboardEvents();
 
   if (new URLSearchParams(window.location.search).get('forbidden') === '1') {
     toast('Bạn không có quyền truy cập trang đó', 'warning');
@@ -39,8 +42,19 @@ try {
   }
 }
 
-async function loadDashboard() {
-  showLoading(content, 'Đang tải dữ liệu tổng quan…');
+function subscribeDashboardEvents() {
+  subscribeDomainEvents({
+    modules: ['requisitions', 'deliveries', 'returns', 'sales', 'stock-imports'],
+    onEvents: async (events) => {
+      const notice = [...events].reverse().find((event) => event.actorId !== profile.id);
+      if (notice) toast(formatDomainEventMessage(notice), 'info', 5000);
+      await loadDashboard({ silent: true });
+    },
+  });
+}
+
+async function loadDashboard({ silent = false } = {}) {
+  if (!silent) showLoading(content, 'Đang tải dữ liệu tổng quan…');
 
   try {
     const [summary, revenueByStore, topProducts, categoryStructure] =
@@ -56,6 +70,7 @@ async function loadDashboard() {
     renderTopProducts(topProducts);
     renderCategoryStructure(categoryStructure);
   } catch (error) {
+    if (silent) return;
     content.innerHTML = `
       <div class="alert alert-danger d-flex gap-2 align-items-start">
         ${icon('alert-triangle')}

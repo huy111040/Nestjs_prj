@@ -7,6 +7,7 @@
 import { requireAuth, isStoreSide } from '../auth.js';
 import { mountLayout } from '../layout.js';
 import { api } from '../api.js';
+import { formatDomainEventMessage, subscribeDomainEvents } from '../events.js';
 import { activeBadge, debounce, emptyRow, escapeHtml, formatDateTime, formatNumber, renderPagination, showLoading, toast } from '../ui.js';
 import { readListPage, restoreQueryFilters, syncListUrl } from '../url-state.js';
 
@@ -25,6 +26,7 @@ function historyTypeLabel(type) {
   return `<span class="erp-badge erp-badge--gray">${escapeHtml(HISTORY_TYPE_LABELS[type] || type || '—')}</span>`;
 }
 
+let profile;
 let inventoryPage = readListPage('inventoryPage');
 let historyPage = readListPage('historyPage');
 const requestedPage = readListPage();
@@ -39,7 +41,7 @@ const inventoryUrlFilters = {
 };
 
 try {
-  const profile = await requireAuth();
+  profile = await requireAuth();
   mountLayout(profile, { title: 'Tồn kho', breadcrumb: 'Kho / Tồn kho' });
   await loadLocationFilters(profile);
   restoreQueryFilters(inventoryUrlFilters);
@@ -55,8 +57,32 @@ try {
   await loadInventories();
   bindFilters(canSeeHistory);
   bindTabState(canSeeHistory);
+  subscribeInventoryEvents(canSeeHistory);
 } catch (error) {
   toast(error.message || 'Không thể tải tồn kho', 'error');
+}
+
+function subscribeInventoryEvents(canSeeHistory) {
+  const stockActions = new Set([
+    'stock-imports:created',
+    'deliveries:approved',
+    'deliveries:confirmed',
+    'returns:approved',
+    'returns:confirmed',
+    'sales:created',
+    'sales:cancelled',
+  ]);
+  subscribeDomainEvents({
+    modules: ['stock-imports', 'deliveries', 'returns', 'sales'],
+    onEvents: async (events) => {
+      const relevant = events.filter((event) => stockActions.has(`${event.module}:${event.action}`));
+      if (!relevant.length) return;
+      const notice = [...relevant].reverse().find((event) => event.actorId !== profile.id);
+      if (notice) toast(formatDomainEventMessage(notice), 'info', 4500);
+      await loadInventories({ silent: true });
+      if (canSeeHistory) await loadHistory({ silent: true });
+    },
+  });
 }
 
 /** Ẩn hoàn toàn tab lịch sử giao dịch với nhân viên bán hàng. */
@@ -85,10 +111,10 @@ function fillLocationSelects(locations) {
   }
 }
 
-async function loadInventories() {
+async function loadInventories({ silent = false } = {}) {
   syncInventoryUrl();
   const rows = document.getElementById('inventory-rows');
-  showLoading(rows, 'Đang tải số tồn…');
+  if (!silent) showLoading(rows, 'Đang tải số tồn…');
   const search = document.getElementById('inventory-search').value.trim();
   const locationId = document.getElementById('inventory-location').value;
   const low = document.getElementById('inventory-low').value;
@@ -121,15 +147,15 @@ async function loadInventories() {
       loadInventories();
     });
   } catch (error) {
-    rows.innerHTML = emptyRow(6, error.message);
+    if (!silent) rows.innerHTML = emptyRow(6, error.message);
   }
 }
 
-async function loadHistory() {
+async function loadHistory({ silent = false } = {}) {
   syncInventoryUrl();
   const rows = document.getElementById('history-rows');
   if (!rows) return;
-  showLoading(rows, 'Đang tải lịch sử…');
+  if (!silent) showLoading(rows, 'Đang tải lịch sử…');
   const search = document.getElementById('history-search').value.trim();
   const locationId = document.getElementById('history-location').value;
   const type = document.getElementById('history-type').value;
@@ -161,7 +187,7 @@ async function loadHistory() {
       loadHistory();
     });
   } catch (error) {
-    rows.innerHTML = emptyRow(6, error.message);
+    if (!silent) rows.innerHTML = emptyRow(6, error.message);
   }
 }
 

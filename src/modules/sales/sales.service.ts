@@ -9,6 +9,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
@@ -29,6 +30,7 @@ import { SaleItem } from '../../entities/sale-item.entity';
 import { Sale } from '../../entities/sale.entity';
 import { User } from '../../entities/user.entity';
 import { InventoriesService } from '../inventories/inventories.service';
+import { EventsService } from '../events/events.service';
 import { CancelSaleDto } from './dto/cancel-sale.dto';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { QuerySalesDto } from './dto/query-sales.dto';
@@ -53,6 +55,7 @@ export class SalesService {
     private readonly userRepository: Repository<User>,
     private readonly inventoriesService: InventoriesService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly eventsService?: EventsService,
   ) {}
 
   /**
@@ -240,11 +243,13 @@ export class SalesService {
       (sum, item) => sum + item.revenue,
       0,
     );
+    let createdNow = false;
 
     const id = await createIdempotently(
       this.dataSource,
       { scope: 'sales:create', actorId: user.id, key: idempotencyKey, payload: dto },
       async (manager) => {
+      createdNow = true;
       const code = await generateDocumentCode(manager, Sale, 'BH');
       const entity = manager.create(Sale, {
         code,
@@ -277,7 +282,19 @@ export class SalesService {
       },
     );
 
-    return this.findOne(id, user);
+    const sale = await this.findOne(id, user);
+    if (createdNow) {
+      this.eventsService?.emit({
+        module: 'sales',
+        action: 'created',
+        id: sale.id,
+        code: sale.code,
+        storeId: sale.storeId,
+        storeName: sale.store?.name ?? null,
+        actorId: user.id,
+      });
+    }
+    return sale;
   }
 
   /**
@@ -342,7 +359,17 @@ export class SalesService {
       }
     });
 
-    return this.findOne(id, user);
+    const sale = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'sales',
+      action: 'cancelled',
+      id: sale.id,
+      code: sale.code,
+      storeId: sale.storeId,
+      storeName: sale.store?.name ?? null,
+      actorId: user.id,
+    });
+    return sale;
   }
 
   /**

@@ -7,6 +7,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -21,6 +22,7 @@ import { Product } from '../../entities/product.entity';
 import { StockImportItem } from '../../entities/stock-import-item.entity';
 import { StockImport } from '../../entities/stock-import.entity';
 import { InventoriesService } from '../inventories/inventories.service';
+import { EventsService } from '../events/events.service';
 import { CreateStockImportDto } from './dto/create-stock-import.dto';
 import { QueryStockImportsDto } from './dto/query-stock-imports.dto';
 
@@ -39,6 +41,7 @@ export class StockImportsService {
     private readonly locationRepository: Repository<Location>,
     private readonly inventoriesService: InventoriesService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly eventsService?: EventsService,
   ) {}
 
   async findAll(query: QueryStockImportsDto) {
@@ -105,11 +108,13 @@ export class StockImportsService {
     }
 
     const preparedItems = await this.prepareItems(dto);
+    let createdNow = false;
 
     const id = await createIdempotently(
       this.dataSource,
       { scope: 'stock-imports:create', actorId: userId, key: idempotencyKey, payload: dto },
       async (manager) => {
+      createdNow = true;
       const code = await generateDocumentCode(manager, StockImport, 'PN');
 
       const importEntity = manager.create(StockImport, {
@@ -148,7 +153,19 @@ export class StockImportsService {
       },
     );
 
-    return this.findOne(id);
+    const stockImport = await this.findOne(id);
+    if (createdNow) {
+      this.eventsService?.emit({
+        module: 'stock-imports',
+        action: 'created',
+        id: stockImport.id,
+        code: stockImport.code,
+        storeId: stockImport.locationId,
+        storeName: stockImport.location?.name ?? null,
+        actorId: userId,
+      });
+    }
+    return stockImport;
   }
 
   private async prepareItems(dto: CreateStockImportDto) {

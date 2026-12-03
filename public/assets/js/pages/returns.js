@@ -7,6 +7,7 @@ import { requireAuth, isStore } from '../auth.js';
 import { mountLayout } from '../layout.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
+import { formatDomainEventMessage, subscribeDomainEvents } from '../events.js';
 import { bindQuantitySteppers, closeModal, confirmDialog, debounce, emptyRow, escapeHtml, formatDateTime, formatNumber, highlightListRow, lockSubmitForm, openModal, renderPagination, statusBadge, switchModal, toast, showLoading } from '../ui.js';
 import { readDetailId, readListPage, restoreQueryFilters, syncListUrl } from '../url-state.js';
 
@@ -47,17 +48,42 @@ try {
     if (activeDetail) showDetail(activeDetail.id);
   });
   if (initialDetailId) await showDetail(initialDetailId);
+  subscribeReturnEvents();
 } catch (error) { toast(error.message || 'Không thể tải phiếu trả', 'error'); }
+
+function subscribeReturnEvents() {
+  subscribeDomainEvents({
+    modules: ['returns'],
+    onEvents: async (events) => {
+      const latest = events[events.length - 1];
+      const notice = [...events].reverse().find((event) => event.actorId !== profile.id);
+      if (notice) toast(formatDomainEventMessage(notice), 'info', 5000);
+
+      const highlightId = page === 1 && latest?.action === 'created' ? latest.id : null;
+      await loadReturns(highlightId, { silent: true });
+
+      const detailOpen = document.getElementById('return-detail-modal').classList.contains('show');
+      const subModalOpen =
+        document.getElementById('return-confirm-modal').classList.contains('show') ||
+        document.getElementById('return-reject-modal').classList.contains('show');
+      if (detailOpen && !subModalOpen && activeDetail?.id) {
+        if (events.some((event) => event.id === activeDetail.id)) {
+          await showDetail(activeDetail.id, { open: false });
+        }
+      }
+    },
+  });
+}
 
 async function loadProducts() {
   const result = await api.get('/products', { limit: 100, isActive: true });
   products = result.items || [];
 }
 
-async function loadReturns(highlightId = null) {
+async function loadReturns(highlightId = null, { silent = false } = {}) {
   syncListUrl({ filters: urlFilters, page });
   const rows = document.getElementById('return-rows');
-  showLoading(rows, 'Đang tải phiếu trả…');
+  if (!silent) showLoading(rows, 'Đang tải phiếu trả…');
   const search = document.getElementById('return-search').value.trim();
   const status = document.getElementById('return-status').value;
   try {
@@ -65,14 +91,14 @@ async function loadReturns(highlightId = null) {
     if (!result.items?.length) rows.innerHTML = emptyRow(7, 'Chưa có phiếu trả hàng');
     else rows.innerHTML = result.items.map((item) => `<tr data-return-row="${item.id}"><td><code>${escapeHtml(item.code)}</code></td><td>${escapeHtml(item.store?.name || '')}</td><td>${escapeHtml(reasonLabels[item.reason] || item.reason)}</td><td>${statusBadge(item.status)}</td><td>${formatNumber(item.items?.length || 0)} sản phẩm</td><td class="text-secondary small">${formatDateTime(item.createdAt)}</td><td class="text-end"><button class="btn btn-outline-primary btn-sm" type="button" data-return-detail="${item.id}" aria-label="Xem chi tiết phiếu trả ${escapeHtml(item.code)}">Chi tiết</button></td></tr>`).join('');
     renderPagination(document.getElementById('return-pagination'), result.meta, (target) => { page = target; loadReturns(); });
-    if (highlightId && !highlightListRow(`[data-return-row="${Number(highlightId)}"]`)) {
+    if (highlightId && !highlightListRow(`[data-return-row="${Number(highlightId)}"]`) && !silent) {
       toast('Phiếu trả đã tạo nhưng không khớp bộ lọc hiện tại.', 'warning');
     }
     document.querySelectorAll('[data-return-detail]').forEach((button) => button.addEventListener('click', () => showDetail(Number(button.dataset.returnDetail))));
-  } catch (error) { rows.innerHTML = emptyRow(7, error.message); }
+  } catch (error) { if (!silent) rows.innerHTML = emptyRow(7, error.message); }
 }
 
-async function showDetail(id) {
+async function showDetail(id, { open = true } = {}) {
   try {
     activeDetail = await api.get(`/returns/${id}`);
     syncListUrl({ filters: urlFilters, page, detailId: activeDetail.id });
@@ -110,7 +136,7 @@ async function showDetail(id) {
       actions.insertAdjacentHTML('beforeend', '<button class="btn btn-outline-secondary" type="button" id="return-cancel">Huỷ phiếu</button>');
       document.getElementById('return-cancel').addEventListener('click', cancelReturn);
     }
-    openModal('return-detail-modal');
+    if (open) openModal('return-detail-modal');
   } catch (error) { toast(error.message, 'error'); }
 }
 

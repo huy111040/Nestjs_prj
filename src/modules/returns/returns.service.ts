@@ -8,6 +8,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -25,6 +26,7 @@ import { Product } from '../../entities/product.entity';
 import { StockReturnItem } from '../../entities/stock-return-item.entity';
 import { StockReturn } from '../../entities/stock-return.entity';
 import { InventoriesService } from '../inventories/inventories.service';
+import { EventsService } from '../events/events.service';
 import { ConfirmReturnDto } from './dto/confirm-return.dto';
 import { CreateReturnDto } from './dto/create-return.dto';
 import { QueryReturnsDto } from './dto/query-returns.dto';
@@ -45,6 +47,7 @@ export class ReturnsService {
     private readonly locationRepository: Repository<Location>,
     private readonly inventoriesService: InventoriesService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly eventsService?: EventsService,
   ) {}
 
   async findAll(query: QueryReturnsDto, user: AuthUser) {
@@ -158,11 +161,13 @@ export class ReturnsService {
     }
 
     const preparedItems = await this.prepareItems(dto);
+    let createdNow = false;
 
     const id = await createIdempotently(
       this.dataSource,
       { scope: 'returns:create', actorId: user.id, key: idempotencyKey, payload: dto },
       async (manager) => {
+      createdNow = true;
       const code = await generateDocumentCode(manager, StockReturn, 'PT');
       const entity = manager.create(StockReturn, {
         code,
@@ -180,7 +185,19 @@ export class ReturnsService {
       },
     );
 
-    return this.findOne(id, user);
+    const stockReturn = await this.findOne(id, user);
+    if (createdNow) {
+      this.eventsService?.emit({
+        module: 'returns',
+        action: 'created',
+        id: stockReturn.id,
+        code: stockReturn.code,
+        storeId: stockReturn.storeId,
+        storeName: stockReturn.store?.name ?? null,
+        actorId: user.id,
+      });
+    }
+    return stockReturn;
   }
 
   /** Duyệt phiếu trả và trừ tồn cửa hàng trong transaction. */
@@ -211,7 +228,17 @@ export class ReturnsService {
       });
     });
 
-    return this.findOne(id, user);
+    const stockReturn = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'returns',
+      action: 'approved',
+      id: stockReturn.id,
+      code: stockReturn.code,
+      storeId: stockReturn.storeId,
+      storeName: stockReturn.store?.name ?? null,
+      actorId: user.id,
+    });
+    return stockReturn;
   }
 
   async reject(id: number, dto: RejectReturnDto, user: AuthUser) {
@@ -228,7 +255,17 @@ export class ReturnsService {
       });
     });
 
-    return this.findOne(id, user);
+    const stockReturn = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'returns',
+      action: 'rejected',
+      id: stockReturn.id,
+      code: stockReturn.code,
+      storeId: stockReturn.storeId,
+      storeName: stockReturn.store?.name ?? null,
+      actorId: user.id,
+    });
+    return stockReturn;
   }
 
   async confirm(id: number, dto: ConfirmReturnDto, user: AuthUser) {
@@ -290,7 +327,17 @@ export class ReturnsService {
       });
     });
 
-    return this.findOne(id, user);
+    const stockReturn = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'returns',
+      action: 'confirmed',
+      id: stockReturn.id,
+      code: stockReturn.code,
+      storeId: stockReturn.storeId,
+      storeName: stockReturn.store?.name ?? null,
+      actorId: user.id,
+    });
+    return stockReturn;
   }
 
   async cancel(id: number, user: AuthUser) {
@@ -319,7 +366,17 @@ export class ReturnsService {
       }
     });
 
-    return this.findOne(id, user);
+    const stockReturn = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'returns',
+      action: 'cancelled',
+      id: stockReturn.id,
+      code: stockReturn.code,
+      storeId: stockReturn.storeId,
+      storeName: stockReturn.store?.name ?? null,
+      actorId: user.id,
+    });
+    return stockReturn;
   }
 
   private async lockReturn(manager: EntityManager, id: number) {

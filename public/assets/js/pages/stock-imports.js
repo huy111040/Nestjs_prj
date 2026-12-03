@@ -6,6 +6,7 @@
 import { requireAuth } from '../auth.js';
 import { mountLayout } from '../layout.js';
 import { api } from '../api.js';
+import { formatDomainEventMessage, subscribeDomainEvents } from '../events.js';
 import { icon } from '../icons.js';
 import { bindQuantitySteppers, closeModal, debounce, emptyRow, escapeHtml, formatDateTime, formatNumber, formatQuantity, highlightListRow, lockSubmitForm, openModal, renderPagination, showLoading, switchModal, toast } from '../ui.js';
 import { readDetailId, readListPage, restoreQueryFilters, syncListUrl } from '../url-state.js';
@@ -36,8 +37,23 @@ try {
     returnToImportAfterPreview = true;
   });
   if (initialDetailId) await showDetail(initialDetailId);
+  subscribeImportEvents();
 } catch (error) {
   toast(error.message || 'Không thể mở trang nhập kho', 'error');
+}
+
+function subscribeImportEvents() {
+  subscribeDomainEvents({
+    modules: ['stock-imports'],
+    onEvents: async (events) => {
+      const latest = events[events.length - 1];
+      const notice = [...events].reverse().find((event) => event.actorId !== profile.id);
+      if (notice) toast(formatDomainEventMessage(notice), 'info', 5000);
+
+      const highlightId = page === 1 && latest?.action === 'created' ? latest.id : null;
+      await loadImports(highlightId, { silent: true });
+    },
+  });
 }
 
 async function loadLocations() {
@@ -51,10 +67,10 @@ async function loadProducts() {
   products = result.items || [];
 }
 
-async function loadImports(highlightId = null) {
+async function loadImports(highlightId = null, { silent = false } = {}) {
   syncListUrl({ filters: urlFilters, page });
   const rows = document.getElementById('import-rows');
-  showLoading(rows, 'Đang tải phiếu nhập…');
+  if (!silent) showLoading(rows, 'Đang tải phiếu nhập…');
   const search = document.getElementById('import-search').value.trim();
   try {
     const result = await api.get('/stock-imports', { page, limit: 10, ...(search ? { search } : {}) });
@@ -67,11 +83,11 @@ async function loadImports(highlightId = null) {
       </tr>`).join('');
     }
     renderPagination(document.getElementById('import-pagination'), result.meta, (target) => { page = target; loadImports(); });
-    if (highlightId && !highlightListRow(`[data-import-row="${Number(highlightId)}"]`)) {
+    if (highlightId && !highlightListRow(`[data-import-row="${Number(highlightId)}"]`) && !silent) {
       toast('Phiếu nhập đã tạo nhưng không khớp bộ lọc hiện tại.', 'warning');
     }
     document.querySelectorAll('[data-import-detail]').forEach((button) => button.addEventListener('click', () => showDetail(Number(button.dataset.importDetail))));
-  } catch (error) { rows.innerHTML = emptyRow(6, error.message); }
+  } catch (error) { if (!silent) rows.innerHTML = emptyRow(6, error.message); }
 }
 
 async function showDetail(id) {

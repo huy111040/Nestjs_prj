@@ -12,6 +12,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -31,6 +32,7 @@ import { ApproveRequisitionDto } from './dto/approve-requisition.dto';
 import { CreateRequisitionDto } from './dto/create-requisition.dto';
 import { QueryRequisitionsDto } from './dto/query-requisitions.dto';
 import { RejectRequisitionDto } from './dto/reject-requisition.dto';
+import { EventsService } from '../events/events.service';
 
 @Injectable()
 export class RequisitionsService {
@@ -46,6 +48,7 @@ export class RequisitionsService {
     @InjectRepository(Location)
     private readonly locationRepository: Repository<Location>,
     private readonly dataSource: DataSource,
+    @Optional() private readonly eventsService?: EventsService,
   ) {}
 
   async findAll(query: QueryRequisitionsDto, user: AuthUser) {
@@ -143,11 +146,13 @@ export class RequisitionsService {
     }
 
     const preparedItems = await this.prepareItems(dto);
+    let createdNow = false;
 
     const id = await createIdempotently(
       this.dataSource,
       { scope: 'requisitions:create', actorId: user.id, key: idempotencyKey, payload: dto },
       async (manager) => {
+      createdNow = true;
       const code = await generateDocumentCode(manager, Requisition, 'DN');
       const entity = manager.create(Requisition, {
         code,
@@ -163,7 +168,19 @@ export class RequisitionsService {
       },
     );
 
-    return this.findOne(id, user);
+    const requisition = await this.findOne(id, user);
+    if (createdNow) {
+      this.eventsService?.emit({
+        module: 'requisitions',
+        action: 'created',
+        id: requisition.id,
+        code: requisition.code,
+        storeId: requisition.storeId,
+        storeName: requisition.store?.name ?? null,
+        actorId: user.id,
+      });
+    }
+    return requisition;
   }
 
   /**
@@ -220,7 +237,17 @@ export class RequisitionsService {
       });
     });
 
-    return this.findOne(id, user);
+    const requisition = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'requisitions',
+      action: 'approved',
+      id: requisition.id,
+      code: requisition.code,
+      storeId: requisition.storeId,
+      storeName: requisition.store?.name ?? null,
+      actorId: user.id,
+    });
+    return requisition;
   }
 
   async reject(id: number, dto: RejectRequisitionDto, user: AuthUser) {
@@ -237,7 +264,17 @@ export class RequisitionsService {
       });
     });
 
-    return this.findOne(id, user);
+    const requisition = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'requisitions',
+      action: 'rejected',
+      id: requisition.id,
+      code: requisition.code,
+      storeId: requisition.storeId,
+      storeName: requisition.store?.name ?? null,
+      actorId: user.id,
+    });
+    return requisition;
   }
 
   async cancel(id: number, user: AuthUser) {
@@ -259,7 +296,17 @@ export class RequisitionsService {
       });
     });
 
-    return this.findOne(id, user);
+    const requisition = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'requisitions',
+      action: 'cancelled',
+      id: requisition.id,
+      code: requisition.code,
+      storeId: requisition.storeId,
+      storeName: requisition.store?.name ?? null,
+      actorId: user.id,
+    });
+    return requisition;
   }
 
   private async lockRequisition(manager: EntityManager, id: number) {

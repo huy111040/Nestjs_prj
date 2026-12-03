@@ -55,7 +55,7 @@ async function parseBody(response) {
  * Chỉ một promise refresh được chia sẻ cho các request đồng thời để tránh
  * gọi refresh token nhiều lần và logout nhầm một phiên vẫn còn hiệu lực.
  */
-async function refreshSession() {
+export async function refreshSession() {
   if (!refreshPromise) {
     refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
       method: 'POST',

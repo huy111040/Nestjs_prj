@@ -10,6 +10,7 @@ import {
   Injectable,
   OnModuleInit,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull, Not, Repository } from 'typeorm';
@@ -30,6 +31,7 @@ import { Requisition } from '../../entities/requisition.entity';
 import { RequisitionItem } from '../../entities/requisition-item.entity';
 import { InventoryTransaction } from '../../entities/inventory-transaction.entity';
 import { InventoriesService } from '../inventories/inventories.service';
+import { EventsService } from '../events/events.service';
 import { ConfirmDeliveryDto } from './dto/confirm-delivery.dto';
 import { CreateDeliveryDto } from './dto/create-delivery.dto';
 import { QueryDeliveriesDto } from './dto/query-deliveries.dto';
@@ -50,6 +52,7 @@ export class DeliveriesService implements OnModuleInit {
     private readonly productUnitRepository: Repository<ProductUnit>,
     private readonly inventoriesService: InventoriesService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly eventsService?: EventsService,
   ) {}
 
   async onModuleInit() {
@@ -213,10 +216,12 @@ export class DeliveriesService implements OnModuleInit {
    * đồng thời giữ riêng phiếu xuất bổ sung bằng parentDeliveryId.
    */
   async create(dto: CreateDeliveryDto, user: AuthUser, idempotencyKey?: string) {
+    let createdNow = false;
     const id = await createIdempotently(
       this.dataSource,
       { scope: 'deliveries:create', actorId: user.id, key: idempotencyKey, payload: dto },
       async (manager) => {
+      createdNow = true;
       const requisition = await this.lockRequisition(manager, dto.requisitionId);
       if (requisition.status !== RequisitionStatus.APPROVED) {
         throw new BadRequestException(
@@ -280,7 +285,19 @@ export class DeliveriesService implements OnModuleInit {
       },
     );
 
-    return this.findOne(id, user);
+    const delivery = await this.findOne(id, user);
+    if (createdNow) {
+      this.eventsService?.emit({
+        module: 'deliveries',
+        action: 'created',
+        id: delivery.id,
+        code: delivery.code,
+        storeId: delivery.storeId,
+        storeName: delivery.store?.name ?? null,
+        actorId: user.id,
+      });
+    }
+    return delivery;
   }
 
   async approve(id: number, user: AuthUser) {
@@ -317,7 +334,17 @@ export class DeliveriesService implements OnModuleInit {
       });
     });
 
-    return this.findOne(id, user);
+    const delivery = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'deliveries',
+      action: 'approved',
+      id: delivery.id,
+      code: delivery.code,
+      storeId: delivery.storeId,
+      storeName: delivery.store?.name ?? null,
+      actorId: user.id,
+    });
+    return delivery;
   }
 
   /**
@@ -393,7 +420,17 @@ export class DeliveriesService implements OnModuleInit {
       await this.updateReceiptStatus(manager, requisition.id);
     });
 
-    return this.findOne(id, user);
+    const delivery = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'deliveries',
+      action: 'confirmed',
+      id: delivery.id,
+      code: delivery.code,
+      storeId: delivery.storeId,
+      storeName: delivery.store?.name ?? null,
+      actorId: user.id,
+    });
+    return delivery;
   }
 
   async supplement(
@@ -402,10 +439,12 @@ export class DeliveriesService implements OnModuleInit {
     user: AuthUser,
     idempotencyKey?: string,
   ) {
+    let createdNow = false;
     const supplementId = await createIdempotently(
       this.dataSource,
       { scope: `deliveries:${id}:supplement`, actorId: user.id, key: idempotencyKey, payload: dto },
       async (manager) => {
+      createdNow = true;
       const { delivery, requisition } = await this.lockDelivery(manager, id);
       if (delivery.status !== DeliveryStatus.RECEIVED || delivery.parentDeliveryId) {
         throw new BadRequestException(
@@ -448,7 +487,19 @@ export class DeliveriesService implements OnModuleInit {
       },
     );
 
-    return this.findOne(supplementId, user);
+    const supplement = await this.findOne(supplementId, user);
+    if (createdNow) {
+      this.eventsService?.emit({
+        module: 'deliveries',
+        action: 'supplemented',
+        id: supplement.id,
+        code: supplement.code,
+        storeId: supplement.storeId,
+        storeName: supplement.store?.name ?? null,
+        actorId: user.id,
+      });
+    }
+    return supplement;
   }
 
   async cancel(id: number, user: AuthUser) {
@@ -475,7 +526,17 @@ export class DeliveriesService implements OnModuleInit {
       }
     });
 
-    return this.findOne(id, user);
+    const delivery = await this.findOne(id, user);
+    this.eventsService?.emit({
+      module: 'deliveries',
+      action: 'cancelled',
+      id: delivery.id,
+      code: delivery.code,
+      storeId: delivery.storeId,
+      storeName: delivery.store?.name ?? null,
+      actorId: user.id,
+    });
+    return delivery;
   }
 
   private assertCanView(delivery: Delivery, user: AuthUser) {

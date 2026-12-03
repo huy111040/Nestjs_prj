@@ -7,6 +7,7 @@ import { requireAuth, isStore } from '../auth.js';
 import { mountLayout } from '../layout.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
+import { formatDomainEventMessage, subscribeDomainEvents } from '../events.js';
 import { bindQuantitySteppers, closeModal, confirmDialog, debounce, emptyRow, escapeHtml, formatDateTime, formatNumber, formatQuantity, highlightListRow, lockSubmitForm, openModal, renderPagination, statusBadge, switchModal, toast, showLoading } from '../ui.js';
 import { readDetailId, readListPage, restoreQueryFilters, syncListUrl } from '../url-state.js';
 
@@ -38,17 +39,45 @@ try {
     syncListUrl({ filters: urlFilters, page, detailId: null });
   });
   if (initialDetailId) await showDetail(initialDetailId);
+  subscribeRequisitionEvents();
 } catch (error) { toast(error.message || 'Không thể tải đề nghị', 'error'); }
+
+function subscribeRequisitionEvents() {
+  subscribeDomainEvents({
+    modules: ['requisitions', 'deliveries'],
+    onEvents: async (events) => {
+      const latestReq = [...events].reverse().find((event) => event.module === 'requisitions');
+      const otherNotices = events.filter((event) => event.actorId !== profile.id);
+      const primaryNotice = [...otherNotices].reverse().find((event) => event.module === 'requisitions')
+        || otherNotices[otherNotices.length - 1];
+      if (primaryNotice) toast(formatDomainEventMessage(primaryNotice), 'info', 5000);
+
+      const highlightId = page === 1 && latestReq?.action === 'created' ? latestReq.id : null;
+      await loadRequisitions(highlightId, { silent: true });
+
+      const detailOpen = document.getElementById('requisition-detail-modal').classList.contains('show');
+      const subModalOpen =
+        document.getElementById('requisition-approve-modal').classList.contains('show') ||
+        document.getElementById('requisition-reject-modal').classList.contains('show');
+      if (detailOpen && !subModalOpen && activeDetail?.id) {
+        const shouldRefreshDetail = events.some(
+          (event) => event.module === 'deliveries' || event.id === activeDetail.id,
+        );
+        if (shouldRefreshDetail) await showDetail(activeDetail.id, { open: false });
+      }
+    },
+  });
+}
 
 async function loadProducts() {
   const result = await api.get('/products', { limit: 100, isActive: true });
   products = result.items || [];
 }
 
-async function loadRequisitions(highlightId = null) {
+async function loadRequisitions(highlightId = null, { silent = false } = {}) {
   syncListUrl({ filters: urlFilters, page });
   const rows = document.getElementById('requisition-rows');
-  showLoading(rows, 'Đang tải đề nghị…');
+  if (!silent) showLoading(rows, 'Đang tải đề nghị…');
   const search = document.getElementById('requisition-search').value.trim();
   const status = document.getElementById('requisition-status').value;
   try {
@@ -59,14 +88,14 @@ async function loadRequisitions(highlightId = null) {
       <td class="text-end"><button class="btn btn-outline-primary btn-sm" type="button" data-requisition-detail="${item.id}" aria-label="Xem chi tiết đề nghị ${escapeHtml(item.code)}">Chi tiết</button></td>
     </tr>`).join('');
     renderPagination(document.getElementById('requisition-pagination'), result.meta, (target) => { page = target; loadRequisitions(); });
-    if (highlightId && !highlightListRow(`[data-requisition-row="${Number(highlightId)}"]`)) {
+    if (highlightId && !highlightListRow(`[data-requisition-row="${Number(highlightId)}"]`) && !silent) {
       toast('Đề nghị đã tạo nhưng không khớp bộ lọc hiện tại.', 'warning');
     }
     document.querySelectorAll('[data-requisition-detail]').forEach((button) => button.addEventListener('click', () => showDetail(Number(button.dataset.requisitionDetail))));
-  } catch (error) { rows.innerHTML = emptyRow(7, error.message); }
+  } catch (error) { if (!silent) rows.innerHTML = emptyRow(7, error.message); }
 }
 
-async function showDetail(id) {
+async function showDetail(id, { open = true } = {}) {
   try {
     activeDetail = await api.get(`/requisitions/${id}`);
     syncListUrl({ filters: urlFilters, page, detailId: activeDetail.id });
@@ -99,7 +128,7 @@ async function showDetail(id) {
       document.getElementById('detail-cancel').addEventListener('click', cancelRequisition);
     }
 
-    openModal('requisition-detail-modal');
+    if (open) openModal('requisition-detail-modal');
   } catch (error) { toast(error.message, 'error'); }
 }
 

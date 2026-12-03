@@ -7,6 +7,7 @@ import { requireAuth, isStore, isStoreStaff, isStoreSide, canCreateSale, canCanc
 import { mountLayout } from '../layout.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
+import { formatDomainEventMessage, subscribeDomainEvents } from '../events.js';
 import { bindQuantitySteppers, closeModal, confirmDialog, debounce, emptyRow, escapeHtml, formatCurrency, formatDate, formatDateTime, formatNumber, highlightListRow, lockSubmitForm, openModal, renderPagination, statusBadge, toast, todayISO, showLoading } from '../ui.js';
 import { readDetailId, readListPage, restoreQueryFilters, syncListUrl } from '../url-state.js';
 
@@ -65,7 +66,34 @@ try {
     syncListUrl({ filters: urlFilters, page, detailId: null });
   });
   if (initialDetailId) await showDetail(initialDetailId);
+  subscribeSaleEvents();
 } catch (error) { toast(error.message || 'Không thể tải phiếu bán', 'error'); }
+
+function subscribeSaleEvents() {
+  subscribeDomainEvents({
+    modules: ['sales', 'deliveries', 'returns'],
+    onEvents: async (events) => {
+      const latestSale = [...events].reverse().find((event) => event.module === 'sales');
+      const notice = [...events].reverse().find(
+        (event) => event.actorId !== profile.id && event.module === 'sales',
+      );
+      if (notice) toast(formatDomainEventMessage(notice), 'info', 5000);
+
+      if (canCreateSale(profile)) {
+        await loadSellableProducts().catch(() => {});
+      }
+      if (latestSale) {
+        const highlightId = page === 1 && latestSale.action === 'created' ? latestSale.id : null;
+        await loadSales(highlightId, { silent: true });
+
+        const detailOpen = document.getElementById('sale-detail-modal').classList.contains('show');
+        if (detailOpen && activeDetail?.id && events.some((event) => event.module === 'sales' && event.id === activeDetail.id)) {
+          await showDetail(activeDetail.id, { open: false });
+        }
+      }
+    },
+  });
+}
 
 /**
  * Đổi tiêu đề trang và mô tả theo vai trò: cửa hàng thấy màn bán tại quầy,
@@ -166,10 +194,10 @@ function fillCreatorFilter() {
   select.value = current;
 }
 
-async function loadSales(highlightId = null) {
+async function loadSales(highlightId = null, { silent = false } = {}) {
   syncListUrl({ filters: urlFilters, page });
   const rows = document.getElementById('sale-rows');
-  showLoading(rows, 'Đang tải phiếu bán…');
+  if (!silent) showLoading(rows, 'Đang tải phiếu bán…');
   const search = document.getElementById('sale-search').value.trim();
   const status = document.getElementById('sale-status').value;
   const from = document.getElementById('sale-from').value;
@@ -189,13 +217,13 @@ async function loadSales(highlightId = null) {
     });
     if (!result.items?.length) rows.innerHTML = emptyRow(8, 'Chưa có phiếu bán hàng');
     else rows.innerHTML = result.items.map((item) => `<tr data-sale-row="${item.id}"><td><code>${escapeHtml(item.code)}</code></td><td>${escapeHtml(item.store?.name || '')}</td><td>${escapeHtml(sellerLabel(item.creator))}</td><td>${formatDate(item.saleDate)}</td><td>${statusBadge(item.status)}</td><td class="erp-num erp-money">${formatCurrency(item.totalRevenue)}</td><td>${formatNumber(item.items?.length || 0)} sản phẩm</td><td class="text-end"><button class="btn btn-outline-primary btn-sm" type="button" data-sale-detail="${item.id}" aria-label="Xem chi tiết phiếu bán ${escapeHtml(item.code)}">Chi tiết</button></td></tr>`).join('');
-    if (highlightId && !highlightListRow(`[data-sale-row="${Number(highlightId)}"]`)) {
+    if (highlightId && !highlightListRow(`[data-sale-row="${Number(highlightId)}"]`) && !silent) {
       toast('Phiếu bán đã ghi nhận nhưng không khớp bộ lọc hiện tại.', 'warning');
     }
     rememberCreators(result.items);
     renderPagination(document.getElementById('sale-pagination'), result.meta, (target) => { page = target; loadSales(); });
     document.querySelectorAll('[data-sale-detail]').forEach((button) => button.addEventListener('click', () => showDetail(Number(button.dataset.saleDetail))));
-  } catch (error) { rows.innerHTML = emptyRow(8, error.message); }
+  } catch (error) { if (!silent) rows.innerHTML = emptyRow(8, error.message); }
 }
 
 /**
@@ -203,7 +231,7 @@ async function loadSales(highlightId = null) {
  * Giá từng dòng, tổng doanh thu và số lượng quy đổi không được tính lại từ giá
  * sản phẩm hiện tại để tránh làm sai lịch sử bán hàng đã ghi nhận.
  */
-async function showDetail(id) {
+async function showDetail(id, { open = true } = {}) {
   try {
     activeDetail = await api.get(`/sales/${id}`);
     syncListUrl({ filters: urlFilters, page, detailId: activeDetail.id });
@@ -217,7 +245,7 @@ async function showDetail(id) {
       actions.insertAdjacentHTML('beforeend', '<button class="btn btn-outline-danger" type="button" id="sale-cancel">Huỷ phiếu và hoàn tồn</button>');
       document.getElementById('sale-cancel').addEventListener('click', cancelSale);
     }
-    openModal('sale-detail-modal');
+    if (open) openModal('sale-detail-modal');
   } catch (error) { toast(error.message, 'error'); }
 }
 

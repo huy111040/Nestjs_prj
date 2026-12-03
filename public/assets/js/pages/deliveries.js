@@ -6,6 +6,7 @@
 import { requireAuth, isStore } from '../auth.js';
 import { mountLayout } from '../layout.js';
 import { api } from '../api.js';
+import { formatDomainEventMessage, subscribeDomainEvents } from '../events.js';
 import { bindQuantitySteppers, closeModal, confirmDialog, debounce, emptyRow, escapeHtml, formatDateTime, formatNumber, highlightListRow, lockSubmitForm, openModal, renderPagination, statusBadge, switchModal, toast, showLoading } from '../ui.js';
 import { readDetailId, readListPage, restoreQueryFilters, syncListUrl } from '../url-state.js';
 
@@ -39,12 +40,36 @@ try {
     if (activeDetail) showDetail(activeDetail.id);
   });
   if (Number.isSafeInteger(detailId) && detailId > 0) await showDetail(detailId);
+  subscribeDeliveryEvents();
 } catch (error) { toast(error.message || 'Không thể tải phiếu xuất', 'error'); }
 
-async function loadDeliveries(highlightId = null) {
+function subscribeDeliveryEvents() {
+  subscribeDomainEvents({
+    modules: ['deliveries'],
+    onEvents: async (events) => {
+      const latest = events[events.length - 1];
+      const notice = [...events].reverse().find((event) => event.actorId !== profile.id);
+      if (notice) toast(formatDomainEventMessage(notice), 'info', 5000);
+
+      const highlightId = page === 1 && (latest?.action === 'created' || latest?.action === 'supplemented')
+        ? latest.id
+        : null;
+      await loadDeliveries(highlightId, { silent: true });
+
+      const detailOpen = document.getElementById('delivery-detail-modal').classList.contains('show');
+      const confirmOpen = document.getElementById('delivery-confirm-modal').classList.contains('show');
+      if (detailOpen && !confirmOpen && activeDetail?.id) {
+        const shouldRefreshDetail = events.some((event) => event.id === activeDetail.id || event.action === 'supplemented');
+        if (shouldRefreshDetail) await showDetail(activeDetail.id, { open: false });
+      }
+    },
+  });
+}
+
+async function loadDeliveries(highlightId = null, { silent = false } = {}) {
   syncListUrl({ filters: urlFilters, page });
   const rows = document.getElementById('delivery-rows');
-  showLoading(rows, 'Đang tải phiếu xuất…');
+  if (!silent) showLoading(rows, 'Đang tải phiếu xuất…');
   const search = document.getElementById('delivery-search').value.trim();
   const status = document.getElementById('delivery-status').value;
   try {
@@ -55,15 +80,15 @@ async function loadDeliveries(highlightId = null) {
       <td class="text-end"><button class="btn btn-outline-primary btn-sm" type="button" data-delivery-detail="${item.id}" aria-label="Xem chi tiết phiếu xuất ${escapeHtml(item.code)}">Chi tiết</button></td>
     </tr>`).join('');
     renderPagination(document.getElementById('delivery-pagination'), result.meta, (target) => { page = target; loadDeliveries(); });
-    if (highlightId && !highlightListRow(`[data-delivery-row="${Number(highlightId)}"]`)) {
+    if (highlightId && !highlightListRow(`[data-delivery-row="${Number(highlightId)}"]`) && !silent) {
       toast('Phiếu xuất đã tạo nhưng không khớp bộ lọc hiện tại.', 'warning');
     }
     document.querySelectorAll('[data-delivery-detail]').forEach((button) => button.addEventListener('click', () => showDetail(Number(button.dataset.deliveryDetail))));
-  } catch (error) { rows.innerHTML = emptyRow(7, error.message); }
+  } catch (error) { if (!silent) rows.innerHTML = emptyRow(7, error.message); }
 }
 
 /** Hiển thị chi tiết và thao tác theo trạng thái phiếu xuất. */
-async function showDetail(id) {
+async function showDetail(id, { open = true } = {}) {
   try {
     activeDetail = await api.get(`/deliveries/${id}`);
     syncListUrl({ filters: urlFilters, page, detailId: activeDetail.id });
@@ -104,7 +129,7 @@ async function showDetail(id) {
       actions.insertAdjacentHTML('beforeend', '<button class="btn btn-outline-primary" type="button" id="delivery-supplement">Tạo phiếu bổ sung</button>');
       document.getElementById('delivery-supplement').addEventListener('click', supplementDelivery);
     }
-    openModal('delivery-detail-modal');
+    if (open) openModal('delivery-detail-modal');
   } catch (error) { toast(error.message, 'error'); }
 }
 
