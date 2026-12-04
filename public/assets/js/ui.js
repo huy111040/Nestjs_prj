@@ -15,6 +15,9 @@ const currencyFormatter = new Intl.NumberFormat('vi-VN', {
 const numberFormatter = new Intl.NumberFormat('vi-VN', {
   maximumFractionDigits: 2,
 });
+const quantityFormatter = new Intl.NumberFormat('vi-VN', {
+  maximumFractionDigits: 3,
+});
 
 export function formatCurrency(value) {
   const number = Number(value ?? 0);
@@ -26,6 +29,65 @@ export function formatNumber(value, suffix = '') {
   const number = Number(value ?? 0);
   if (!Number.isFinite(number)) return `0${suffix}`;
   return `${numberFormatter.format(number)}${suffix}`;
+}
+
+export function formatQuantity(value) {
+  const number = Number(value ?? 0);
+  if (!Number.isFinite(number)) return '0';
+  return quantityFormatter.format(number);
+}
+
+/** Gắn nút tăng giảm một đơn vị cho các ô số lượng. */
+export function bindQuantitySteppers(container) {
+  const controls = [];
+  if (container.matches?.('.erp-quantity-control')) controls.push(container);
+  controls.push(...container.querySelectorAll('.erp-quantity-control'));
+
+  controls.forEach((control) => {
+    if (control.dataset.quantityStepperBound === 'true') return;
+    control.dataset.quantityStepperBound = 'true';
+
+    const input = control.querySelector('input[type="number"]');
+    if (!input) return;
+    const buttons = [...control.querySelectorAll('[data-quantity-adjust]')];
+
+    const updateButtons = () => {
+      const current = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : 0;
+      const min = input.hasAttribute('min') ? Number(input.min) : -Infinity;
+      const max = input.hasAttribute('max') ? Number(input.max) : Infinity;
+      buttons.forEach((button) => {
+        const next = current + Number(button.dataset.quantityAdjust);
+        button.disabled = input.disabled || next < min || next > max;
+      });
+    };
+
+    const adjust = (amount) => {
+      const current = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : 0;
+      const min = input.hasAttribute('min') ? Number(input.min) : -Infinity;
+      const max = input.hasAttribute('max') ? Number(input.max) : Infinity;
+      const step = input.getAttribute('step') || '1';
+      const decimals = step.includes('.') ? step.split('.')[1].length : 0;
+      const precision = 10 ** Math.min(decimals, 6);
+      const next = current + amount;
+      if (next < min || next > max) return;
+      input.value = String(Math.round((next + Number.EPSILON) * precision) / precision);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    buttons.forEach((button) => {
+      button.addEventListener('click', () => adjust(Number(button.dataset.quantityAdjust)));
+    });
+    input.addEventListener('input', updateButtons);
+    input.addEventListener('change', updateButtons);
+    control.closest('.erp-unit-row')?.addEventListener('change', updateButtons);
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      adjust(event.key === 'ArrowUp' ? 1 : -1);
+    });
+    updateButtons();
+  });
 }
 
 export function formatDate(value) {
@@ -82,6 +144,9 @@ const STATUS_MAP = {
   RECEIVED: { label: 'Đã nhận', tone: 'green' },
   REJECTED: { label: 'Từ chối', tone: 'red' },
   CANCELLED: { label: 'Đã huỷ', tone: 'gray' },
+  IN_TRANSIT: { label: 'Đang giao', tone: 'blue' },
+  PARTIALLY_FULFILLED: { label: 'Nhận thiếu', tone: 'amber' },
+  SUPPLEMENT_PENDING: { label: 'Đang bổ sung', tone: 'teal' },
   FULFILLED: { label: 'Đã cấp đủ', tone: 'green' },
   RECORDED: { label: 'Đã ghi nhận', tone: 'green' },
 };
@@ -180,10 +245,23 @@ export function closeModal(elementOrId) {
   bootstrap.Modal.getOrCreateInstance(element).hide();
 }
 
+export function switchModal(currentId, openNext) {
+  const current = document.getElementById(currentId);
+  const hide = () => closeModal(current);
+  current.addEventListener('shown.bs.modal', hide, { once: true });
+  current.addEventListener('hidden.bs.modal', () => {
+    current.removeEventListener('shown.bs.modal', hide);
+    openNext();
+  }, { once: true });
+  hide();
+}
+
 /**
  * Hộp thoại xác nhận dạng Promise.
  * @returns {Promise<boolean>}
  */
+let confirmDialogSequence = 0;
+
 export function confirmDialog({
   title = 'Xác nhận',
   message = 'Bạn có chắc chắn?',
@@ -202,8 +280,12 @@ export function confirmDialog({
           : 'shield-check';
 
     const wrapper = document.createElement('div');
+    const titleId = `erp-confirm-title-${++confirmDialogSequence}`;
+    const messageId = `erp-confirm-message-${confirmDialogSequence}`;
     wrapper.className = 'modal fade';
     wrapper.tabIndex = -1;
+    wrapper.setAttribute('aria-labelledby', titleId);
+    wrapper.setAttribute('aria-describedby', messageId);
     wrapper.innerHTML = `
       <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content border-0">
@@ -211,8 +293,8 @@ export function confirmDialog({
             <div class="erp-confirm">
               <span class="confirm__icon ${tone ? `confirm__icon--${tone}` : ''}">${icon(glyph)}</span>
               <div>
-                <h5 class="confirm__title">${escapeHtml(title)}</h5>
-                <p class="confirm__message">${escapeHtml(message)}</p>
+                <h5 class="confirm__title" id="${titleId}">${escapeHtml(title)}</h5>
+                <p class="confirm__message" id="${messageId}">${escapeHtml(message)}</p>
               </div>
             </div>
           </div>
@@ -322,6 +404,16 @@ export function renderPagination(container, meta, onChange) {
   });
 }
 
+export function highlightListRow(selector) {
+  const row = document.querySelector(selector)?.closest('tr');
+  if (!row) return false;
+  row.classList.add('table-warning');
+  window.setTimeout(() => {
+    if (row.isConnected) row.classList.remove('table-warning');
+  }, 3000);
+  return true;
+}
+
 /* ------------------------------------------------------------------ */
 /* Khác                                                                */
 /* ------------------------------------------------------------------ */
@@ -369,4 +461,34 @@ export function queryFromForm(form) {
     if (text !== '') data[key] = text;
   });
   return data;
+}
+
+/**
+ * Khoá toàn bộ nút trong form trong suốt một lần submit. Hàm trả về callback
+ * mở khoá để handler gọi trong finally sau khi API hoàn tất.
+ */
+export function lockSubmitForm(container, action) {
+  if (container.dataset.submitting === '1') return null;
+  container.dataset.submitting = '1';
+  container.setAttribute('aria-busy', 'true');
+  const previous = [...container.querySelectorAll('button')].map((button) => ({
+    button,
+    disabled: button.disabled,
+    content: button === action || button.type === 'submit' || button.hasAttribute('data-submit-lock')
+      ? [...button.childNodes]
+      : null,
+  }));
+  previous.forEach(({ button, content }) => {
+    button.disabled = true;
+    if (content) button.textContent = 'Đang lưu...';
+  });
+
+  return () => {
+    delete container.dataset.submitting;
+    container.removeAttribute('aria-busy');
+    previous.forEach(({ button, disabled, content }) => {
+      button.disabled = disabled;
+      if (content) button.replaceChildren(...content);
+    });
+  };
 }

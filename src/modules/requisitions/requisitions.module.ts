@@ -12,6 +12,7 @@ import { RequisitionItem } from '../../entities/requisition-item.entity';
 import { Requisition } from '../../entities/requisition.entity';
 import { RequisitionsController } from './requisitions.controller';
 import { RequisitionsService } from './requisitions.service';
+import { EventsModule } from '../events/events.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { RequisitionsService } from './requisitions.service';
       ProductUnit,
       Location,
     ]),
+    EventsModule,
   ],
   controllers: [RequisitionsController],
   providers: [RequisitionsService],

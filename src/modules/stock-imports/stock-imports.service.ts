@@ -7,11 +7,14 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Like, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
+import { createIdempotently } from '../../common/idempotency/idempotency.service';
 import { LocationType } from '../../common/enums/location-type.enum';
+import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
 import { Location } from '../../entities/location.entity';
 import { ProductUnit } from '../../entities/product-unit.entity';
@@ -19,6 +22,7 @@ import { Product } from '../../entities/product.entity';
 import { StockImportItem } from '../../entities/stock-import-item.entity';
 import { StockImport } from '../../entities/stock-import.entity';
 import { InventoriesService } from '../inventories/inventories.service';
+import { EventsService } from '../events/events.service';
 import { CreateStockImportDto } from './dto/create-stock-import.dto';
 import { QueryStockImportsDto } from './dto/query-stock-imports.dto';
 
@@ -37,6 +41,7 @@ export class StockImportsService {
     private readonly locationRepository: Repository<Location>,
     private readonly inventoriesService: InventoriesService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly eventsService?: EventsService,
   ) {}
 
   async findAll(query: QueryStockImportsDto) {
@@ -91,7 +96,7 @@ export class StockImportsService {
     return stockImport;
   }
 
-  async create(dto: CreateStockImportDto, userId: number) {
+  async create(dto: CreateStockImportDto, userId: number, idempotencyKey?: string) {
     const location = await this.locationRepository.findOne({
       where: { id: dto.locationId },
     });
@@ -103,9 +108,14 @@ export class StockImportsService {
     }
 
     const preparedItems = await this.prepareItems(dto);
+    let createdNow = false;
 
-    const stockImport = await this.dataSource.transaction(async (manager) => {
-      const code = await this.generateCode(manager);
+    const id = await createIdempotently(
+      this.dataSource,
+      { scope: 'stock-imports:create', actorId: userId, key: idempotencyKey, payload: dto },
+      async (manager) => {
+      createdNow = true;
+      const code = await generateDocumentCode(manager, StockImport, 'PN');
 
       const importEntity = manager.create(StockImport, {
         code,
@@ -126,7 +136,7 @@ export class StockImportsService {
       );
       await manager.save(itemEntities);
 
-      for (const item of preparedItems) {
+      for (const item of [...preparedItems].sort((a, b) => a.productId - b.productId)) {
         await this.inventoriesService.adjustStock(manager, {
           locationId: dto.locationId,
           productId: item.productId,
@@ -140,9 +150,22 @@ export class StockImportsService {
       }
 
       return importEntity;
-    });
+      },
+    );
 
-    return this.findOne(stockImport.id);
+    const stockImport = await this.findOne(id);
+    if (createdNow) {
+      this.eventsService?.emit({
+        module: 'stock-imports',
+        action: 'created',
+        id: stockImport.id,
+        code: stockImport.code,
+        storeId: stockImport.locationId,
+        storeName: stockImport.location?.name ?? null,
+        actorId: userId,
+      });
+    }
+    return stockImport;
   }
 
   private async prepareItems(dto: CreateStockImportDto) {
@@ -183,18 +206,4 @@ export class StockImportsService {
     return prepared;
   }
 
-  private async generateCode(manager: DataSource['manager']) {
-    const now = new Date();
-    const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(
-      2,
-      '0',
-    )}${String(now.getDate()).padStart(2, '0')}`;
-    const prefix = `PN${datePart}`;
-
-    const count = await manager.count(StockImport, {
-      where: { code: Like(`${prefix}%`) },
-    });
-
-    return `${prefix}${String(count + 1).padStart(3, '0')}`;
-  }
 }

@@ -7,6 +7,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   ParseIntPipe,
   Patch,
@@ -47,8 +48,12 @@ export class DeliveriesController {
 
   @Post()
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
-  create(@Body() dto: CreateDeliveryDto, @CurrentUser() user: AuthUser) {
-    return this.deliveriesService.create(dto, user);
+  create(
+    @Body() dto: CreateDeliveryDto,
+    @CurrentUser() user: AuthUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.deliveriesService.create(dto, user, idempotencyKey);
   }
 
   @Patch(':id/approve')
@@ -76,8 +81,9 @@ export class DeliveriesController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: SupplementDeliveryDto,
     @CurrentUser() user: AuthUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.deliveriesService.supplement(id, dto, user);
+    return this.deliveriesService.supplement(id, dto, user, idempotencyKey);
   }
 
   @Patch(':id/cancel')

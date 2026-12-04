@@ -1,0 +1,133 @@
+- generic [active] [ref=f6e1]:
+  - complementary [ref=f6e2]:
+    - generic [ref=f6e3]:
+      - generic [ref=f6e8]:
+        - text: ERP Tạp hoá
+        - generic [ref=f6e9]: Kho & cửa hàng
+      - button "Thu gọn thanh điều hướng" [ref=f6e10] [cursor=pointer]
+    - navigation [ref=f6e14]:
+      - link "Tổng quan" [ref=f6e15] [cursor=pointer]:
+        - /url: /dashboard
+      - generic [ref=f6e23]: Danh mục
+      - link "Nhóm hàng & ĐVT" [ref=f6e24] [cursor=pointer]:
+        - /url: /catalogs
+      - link "Sản phẩm" [ref=f6e29] [cursor=pointer]:
+        - /url: /products
+      - generic [ref=f6e36]: Nghiệp vụ
+      - link "Tồn kho" [ref=f6e37] [cursor=pointer]:
+        - /url: /inventories
+      - link "Đề nghị cấp hàng" [ref=f6e49] [cursor=pointer]:
+        - /url: /requisitions
+      - link "Phiếu xuất kho" [ref=f6e55] [cursor=pointer]:
+        - /url: /deliveries
+      - link "Trả hàng" [ref=f6e61] [cursor=pointer]:
+        - /url: /returns
+      - link "Bán hàng" [ref=f6e67] [cursor=pointer]:
+        - /url: /sales
+      - generic [ref=f6e74]: Báo cáo
+    - generic [ref=f6e75]:
+      - generic [ref=f6e83]:
+        - strong [ref=f6e84]: Cửa hàng Tạp hoá 1
+        - generic [ref=f6e85]: Mã địa điểm CH01
+      - generic [ref=f6e86]: Cửa hàng đang hoạt động
+  - generic [ref=f6e88]:
+    - banner [ref=f6e89]:
+      - button "Mở menu" [ref=f6e90] [cursor=pointer]
+      - generic [ref=f6e92]:
+        - generic [ref=f6e93]:
+          - generic [ref=f6e99]: CH01
+          - generic [ref=f6e100]: /Tổng quan
+        - heading "Tổng quan" [level=2] [ref=f6e101]
+      - button "Mở menu tài khoản" [ref=f6e104] [cursor=pointer]:
+        - generic [ref=f6e105]: H1
+        - generic [ref=f6e106]:
+          - generic [ref=f6e107]: Quản lý cửa hàng 1
+          - generic [ref=f6e108]: Quản lý cửa hàng · Cửa hàng Tạp hoá 1
+    - main [ref=f6e111]:
+      - generic [ref=f6e113]:
+        - heading "Tổng quan" [level=1] [ref=f6e114]
+        - paragraph [ref=f6e115]: Số liệu vận hành và hiệu quả kho/cửa hàng.
+      - region "Hàng vào kho. Hàng ra cửa hàng." [ref=f6e116]:
+        - generic [ref=f6e117]:
+          - generic [ref=f6e118]: Điều hành chuỗi
+          - heading "Hàng vào kho. Hàng ra cửa hàng." [level=2] [ref=f6e119]
+          - paragraph [ref=f6e120]: Theo dõi doanh thu, mặt hàng bán chạy và các phiếu đang chờ xử lý.
+      - generic [ref=f6e126]:
+        - generic [ref=f6e127]:
+          - generic [ref=f6e129]:
+            - generic [ref=f6e130]: Doanh thu
+            - generic [ref=f6e136]: 543.000 ₫
+            - generic [ref=f6e137]: Phiếu bán đã ghi nhận
+          - generic [ref=f6e142]:
+            - generic [ref=f6e143]: Phiếu bán
+            - generic [ref=f6e150]: "4"
+            - generic [ref=f6e151]: Đã bán 27 ĐVT cơ bản
+          - generic [ref=f6e157]:
+            - generic [ref=f6e158]: Chờ xử lý
+            - generic [ref=f6e164]: "1"
+            - generic [ref=f6e165]: Đề nghị · xuất kho · trả hàng
+          - generic [ref=f6e170]:
+            - generic [ref=f6e171]: Tồn thấp
+            - generic [ref=f6e183]: "3"
+            - generic [ref=f6e184]: Dưới 20 ĐVT cơ bản
+        - generic [ref=f6e187]:
+          - generic [ref=f6e189]:
+            - generic [ref=f6e190]:
+              - generic [ref=f6e194]: Doanh thu theo cửa hàng
+              - generic [ref=f6e195]: Mới cập nhật
+            - generic [ref=f6e197]:
+              - generic [ref=f6e198]:
+                - generic [ref=f6e199]: Cửa hàng Tạp hoá 1
+                - generic [ref=f6e200]: CH01
+                - generic [ref=f6e201]: 543.000 ₫
+              - generic "100%" [ref=f6e202]
+              - generic [ref=f6e204]: Chiếm 100.0% tổng doanh thu
+          - generic [ref=f6e206]:
+            - generic [ref=f6e207]: Cơ cấu nhóm hàng đã xuất
+            - generic [ref=f6e212]:
+              - generic [ref=f6e215]:
+                - generic [ref=f6e216]:
+                  - generic [ref=f6e217]: Đồ uống
+                  - strong [ref=f6e218]: 45.01%
+                - generic [ref=f6e221]: 138 ĐVT · 1.056.000 ₫
+              - generic [ref=f6e224]:
+                - generic [ref=f6e225]:
+                  - generic [ref=f6e226]: Bánh kẹo
+                  - strong [ref=f6e227]: 30.69%
+                - generic [ref=f6e230]: 48 ĐVT · 720.000 ₫
+              - generic [ref=f6e233]:
+                - generic [ref=f6e234]:
+                  - generic [ref=f6e235]: Nhu yếu phẩm
+                  - strong [ref=f6e236]: 24.30%
+                - generic [ref=f6e239]: 15 ĐVT · 570.000 ₫
+        - generic [ref=f6e240]:
+          - generic [ref=f6e241]:
+            - generic [ref=f6e244]: Top sản phẩm theo doanh thu
+            - generic [ref=f6e245]: 5 sản phẩm dẫn đầu
+          - table [ref=f6e247]:
+            - rowgroup [ref=f6e248]:
+              - row [ref=f6e249]:
+                - columnheader "#" [ref=f6e250]
+                - columnheader "Mã SKU" [ref=f6e251]
+                - columnheader "Sản phẩm" [ref=f6e252]
+                - columnheader "Số lượng bán" [ref=f6e253]
+                - columnheader "Doanh thu" [ref=f6e254]
+            - rowgroup [ref=f6e255]:
+              - row [ref=f6e256]:
+                - cell "1" [ref=f6e257]
+                - cell [ref=f6e259]:
+                  - code [ref=f6e260]: SP009
+                - 'cell "Bánh quy Oreo 133g ĐVT cơ bản: Gói" [ref=f6e261]':
+                  - generic [ref=f6e262]: Bánh quy Oreo 133g
+                  - generic [ref=f6e263]: "ĐVT cơ bản: Gói"
+                - cell "21" [ref=f6e264]
+                - cell "315.000 ₫" [ref=f6e265]
+              - row [ref=f6e266]:
+                - cell "2" [ref=f6e267]
+                - cell [ref=f6e269]:
+                  - code [ref=f6e270]: SP014
+                - 'cell "Gạo ST25 ĐVT cơ bản: Kg" [ref=f6e271]':
+                  - generic [ref=f6e272]: Gạo ST25
+                  - generic [ref=f6e273]: "ĐVT cơ bản: Kg"
+                - cell "6" [ref=f6e274]
+                - cell "228.000 ₫" [ref=f6e275]

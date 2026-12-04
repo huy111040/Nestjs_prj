@@ -11,6 +11,7 @@ import { Product } from '../../entities/product.entity';
 import { StockReturnItem } from '../../entities/stock-return-item.entity';
 import { StockReturn } from '../../entities/stock-return.entity';
 import { InventoriesModule } from '../inventories/inventories.module';
+import { EventsModule } from '../events/events.module';
 import { ReturnsController } from './returns.controller';
 import { ReturnsService } from './returns.service';
 
@@ -24,6 +25,7 @@ import { ReturnsService } from './returns.service';
       Location,
     ]),
     InventoriesModule,
+    EventsModule,
   ],
   controllers: [ReturnsController],
   providers: [ReturnsService],

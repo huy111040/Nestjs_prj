@@ -1,0 +1,115 @@
+- generic [ref=f4e1]:
+  - complementary [ref=f4e2]:
+    - generic [ref=f4e3]:
+      - generic [ref=f4e8]:
+        - text: ERP Tạp hoá
+        - generic [ref=f4e9]: Kho & cửa hàng
+      - button "Thu gọn thanh điều hướng" [ref=f4e10] [cursor=pointer]
+    - navigation [ref=f4e14]:
+      - link "Tổng quan" [ref=f4e15] [cursor=pointer]:
+        - /url: /dashboard
+      - generic [ref=f4e23]: Danh mục
+      - link "Nhóm hàng & ĐVT" [ref=f4e24] [cursor=pointer]:
+        - /url: /catalogs
+      - link "Sản phẩm" [ref=f4e29] [cursor=pointer]:
+        - /url: /products
+      - generic [ref=f4e36]: Nghiệp vụ
+      - link "Tồn kho" [ref=f4e37] [cursor=pointer]:
+        - /url: /inventories
+      - link "Nhập kho" [ref=f4e49] [cursor=pointer]:
+        - /url: /stock-imports
+      - link "Đề nghị cấp hàng" [ref=f4e57] [cursor=pointer]:
+        - /url: /requisitions
+      - link "Phiếu xuất kho" [ref=f4e63] [cursor=pointer]:
+        - /url: /deliveries
+      - link "Trả hàng" [ref=f4e69] [cursor=pointer]:
+        - /url: /returns
+      - generic [ref=f4e75]: Báo cáo
+      - link "Phiếu bán hàng" [ref=f4e76] [cursor=pointer]:
+        - /url: /sales
+    - generic [ref=f4e82]:
+      - generic [ref=f4e88]:
+        - strong [ref=f4e89]: Kho trung tâm
+        - generic [ref=f4e90]: Mã địa điểm KHO_TT
+      - generic [ref=f4e91]: Kho đang hoạt động
+  - generic [ref=f4e93]:
+    - banner [ref=f4e94]:
+      - button "Mở menu" [ref=f4e95] [cursor=pointer]
+      - generic [ref=f4e97]:
+        - generic [ref=f4e98]:
+          - generic [ref=f4e104]: KHO_TT
+          - generic [ref=f4e105]: /Nhập kho
+        - heading "Nhập kho" [level=2] [ref=f4e106]
+      - generic [ref=f4e108]:
+        - button "Mở menu tài khoản" [expanded] [active] [ref=f4e109] [cursor=pointer]:
+          - generic [ref=f4e110]: TT
+          - generic [ref=f4e111]:
+            - generic [ref=f4e112]: Quản lý kho trung tâm
+            - generic [ref=f4e113]: Quản lý kho · Kho trung tâm
+        - generic [ref=f4e222]:
+          - generic [ref=f4e223]:
+            - generic [ref=f4e224]: TT
+            - generic [ref=f4e225]:
+              - generic [ref=f4e226]: Quản lý kho trung tâm
+              - generic [ref=f4e227]: "@khohang"
+          - generic [ref=f4e228]:
+            - generic [ref=f4e229]: Quản lý kho
+            - generic [ref=f4e234]: Kho trung tâm
+          - button "Đăng xuất" [ref=f4e240] [cursor=pointer]
+    - main [ref=f4e116]:
+      - generic [ref=f4e117]:
+        - generic [ref=f4e118]:
+          - heading "Nhập kho" [level=1] [ref=f4e119]
+          - paragraph [ref=f4e120]: Nhập hàng vào kho trung tâm theo ĐVT và quy đổi tồn.
+        - button "Tạo phiếu nhập" [ref=f4e122] [cursor=pointer]
+      - generic [ref=f4e125]:
+        - textbox "Tìm mã phiếu hoặc ghi chú…" [ref=f4e128]
+        - table [ref=f4e130]:
+          - rowgroup [ref=f4e131]:
+            - row [ref=f4e132]:
+              - columnheader "Mã phiếu" [ref=f4e133]
+              - columnheader "Kho" [ref=f4e134]
+              - columnheader "Ghi chú" [ref=f4e135]
+              - columnheader "Số dòng" [ref=f4e136]
+              - columnheader "Ngày tạo" [ref=f4e137]
+              - columnheader "Thao tác" [ref=f4e138]
+          - rowgroup [ref=f4e139]:
+            - row [ref=f4e140]:
+              - cell [ref=f4e141]:
+                - code [ref=f4e142]: PN20261124003
+              - cell "Kho trung tâm" [ref=f4e143]
+              - cell "Nhập hàng bổ sung giữa tháng" [ref=f4e144]
+              - cell "5 dòng" [ref=f4e145]
+              - cell "22:30 24/11/2026" [ref=f4e146]
+              - cell [ref=f4e147]:
+                - button "Chi tiết" [ref=f4e148] [cursor=pointer]
+            - row [ref=f4e149]:
+              - cell [ref=f4e150]:
+                - code [ref=f4e151]: PN20261124002
+              - cell "Kho trung tâm" [ref=f4e152]
+              - cell "Nhập bổ sung đầu tháng" [ref=f4e153]
+              - cell "6 dòng" [ref=f4e154]
+              - cell "22:30 24/11/2026" [ref=f4e155]
+              - cell [ref=f4e156]:
+                - button "Chi tiết" [ref=f4e157] [cursor=pointer]
+            - row [ref=f4e158]:
+              - cell [ref=f4e159]:
+                - code [ref=f4e160]: PN20261124001
+              - cell "Kho trung tâm" [ref=f4e161]
+              - cell "Nhập hàng đầu kỳ" [ref=f4e162]
+              - cell "6 dòng" [ref=f4e163]
+              - cell "22:30 24/11/2026" [ref=f4e164]
+              - cell [ref=f4e165]:
+                - button "Chi tiết" [ref=f4e166] [cursor=pointer]
+        - generic [ref=f4e167]:
+          - generic [ref=f4e168]:
+            - text: Tổng
+            - strong [ref=f4e169]: "3"
+            - text: bản ghi · trang 1/1
+          - list [ref=f4e170]:
+            - listitem [ref=f4e171]:
+              - button "Trang trước"
+            - listitem [ref=f4e172]:
+              - button "1" [ref=f4e173] [cursor=pointer]
+            - listitem [ref=f4e174]:
+              - button "Trang sau"

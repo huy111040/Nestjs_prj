@@ -15,6 +15,7 @@ import {
   escapeHtml,
   formatCurrency,
   formatNumber,
+  lockSubmitForm,
   closeModal,
   openModal,
   renderPagination,
@@ -26,6 +27,7 @@ let profile;
 let categories = [];
 let units = [];
 let page = 1;
+let unitRowSequence = 0;
 
 try {
   profile = await requireAuth();
@@ -99,8 +101,8 @@ async function loadProducts() {
           <td class="small">${unitText || '—'}</td>
           <td>${activeBadge(item.isActive)}</td>
           ${editable ? `<td class="text-end">
-            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-product-edit="${item.id}" title="Sửa">${icon('pencil')}</button>
-            <button class="btn btn-outline-danger btn-icon" type="button" data-product-delete="${item.id}" title="Ngừng hoạt động">${icon('trash-2')}</button>
+            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-product-edit="${item.id}" aria-label="Sửa sản phẩm ${escapeHtml(item.sku)}" title="Sửa">${icon('pencil')}</button>
+            <button class="btn btn-outline-danger btn-icon" type="button" data-product-delete="${item.id}" aria-label="Ngừng hoạt động sản phẩm ${escapeHtml(item.sku)}" title="Ngừng hoạt động">${icon('trash-2')}</button>
           </td>` : ''}
         </tr>`;
       }).join('');
@@ -124,20 +126,24 @@ function bindRowActions(items) {
 
   document.querySelectorAll('[data-product-delete]').forEach((button) => {
     button.addEventListener('click', async () => {
+      const unlock = lockSubmitForm(button.parentElement, button);
+      if (!unlock) return;
       const item = items.find((entry) => entry.id === Number(button.dataset.productDelete));
-      const yes = await confirmDialog({
-        title: 'Ngừng hoạt động sản phẩm',
-        message: `Ngừng hoạt động “${item?.name || ''}”? Sản phẩm vẫn được giữ lại cho dữ liệu hiện hữu.`,
-        confirmText: 'Ngừng',
-        variant: 'danger',
-      });
-      if (!yes) return;
       try {
+        const yes = await confirmDialog({
+          title: 'Ngừng hoạt động sản phẩm',
+          message: `Ngừng hoạt động “${item?.name || ''}”? Sản phẩm vẫn được giữ lại cho dữ liệu hiện hữu.`,
+          confirmText: 'Ngừng',
+          variant: 'danger',
+        });
+        if (!yes) return;
         await api.patch(`/products/${item.id}`, { isActive: false });
         toast('Đã ngừng hoạt động sản phẩm', 'success');
         await loadProducts();
       } catch (error) {
         toast(error.message, 'error');
+      } finally {
+        unlock();
       }
     });
   });
@@ -193,6 +199,8 @@ function bindCreateForm() {
       isActive: form.elements.isActive.checked,
     };
 
+    const unlock = lockSubmitForm(form);
+    if (!unlock) return;
     try {
       if (id) await api.patch(`/products/${id}`, body);
       else await api.post('/products', body);
@@ -201,7 +209,7 @@ function bindCreateForm() {
       await loadProducts();
     } catch (error) {
       toast(error.message, 'error');
-    }
+    } finally { unlock(); }
   });
 }
 
@@ -238,6 +246,7 @@ async function openProductForm(item) {
 
 function addUnitRow(unitId = '', factor = 1, price = 0) {
   const container = document.getElementById('product-unit-rows');
+  const rowNumber = ++unitRowSequence;
   const options = units.map((unit) =>
     `<option value="${unit.id}" ${Number(unitId) === unit.id ? 'selected' : ''}>${escapeHtml(unit.name)}</option>`).join('');
 
@@ -245,10 +254,10 @@ function addUnitRow(unitId = '', factor = 1, price = 0) {
   row.className = 'erp-unit-row';
   row.dataset.unitRow = '';
   row.innerHTML = `
-    <div><label class="form-label">Đơn vị</label><select class="form-select" name="unitId"><option value="">Chọn ĐVT</option>${options}</select></div>
-    <div><label class="form-label">Hệ số <span class="erp-unit-hint">× ĐVT cơ bản</span></label><input class="form-control" name="factor" type="number" min="1" step="1" value="${factor}" /></div>
-    <div><label class="form-label">Giá / ĐVT</label><input class="form-control" name="price" type="number" min="0" step="100" value="${price}" /></div>
-    <button class="btn btn-outline-danger btn-icon" type="button" data-unit-remove title="Bỏ dòng">${icon('trash-2')}</button>`;
+    <div><label class="form-label" for="product-unit-${rowNumber}">Đơn vị</label><select class="form-select" id="product-unit-${rowNumber}" name="unitId" required><option value="">Chọn ĐVT</option>${options}</select></div>
+    <div><label class="form-label" for="product-factor-${rowNumber}">Hệ số <span class="erp-unit-hint">× ĐVT cơ bản</span></label><input class="form-control" id="product-factor-${rowNumber}" name="factor" type="number" min="1" step="1" value="${factor}" required /></div>
+    <div><label class="form-label" for="product-price-${rowNumber}">Giá / ĐVT</label><input class="form-control" id="product-price-${rowNumber}" name="price" type="number" min="0" step="100" value="${price}" required /></div>
+    <button class="btn btn-outline-danger btn-icon" type="button" data-unit-remove aria-label="Bỏ dòng đơn vị ${rowNumber}" title="Bỏ dòng">${icon('trash-2')}</button>`;
   container.appendChild(row);
   row.querySelector('[data-unit-remove]').addEventListener('click', () => {
     row.remove();

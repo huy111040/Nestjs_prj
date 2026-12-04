@@ -1,0 +1,115 @@
+- generic [active] [ref=f7e1]:
+  - complementary [ref=f7e2]:
+    - generic [ref=f7e3]:
+      - generic [ref=f7e8]:
+        - text: ERP Tạp hoá
+        - generic [ref=f7e9]: Kho & cửa hàng
+      - button "Thu gọn thanh điều hướng" [ref=f7e10] [cursor=pointer]
+    - navigation [ref=f7e14]:
+      - link "Tổng quan" [ref=f7e15] [cursor=pointer]:
+        - /url: /dashboard
+      - generic [ref=f7e23]: Danh mục
+      - link "Nhóm hàng & ĐVT" [ref=f7e24] [cursor=pointer]:
+        - /url: /catalogs
+      - link "Sản phẩm" [ref=f7e29] [cursor=pointer]:
+        - /url: /products
+      - generic [ref=f7e36]: Nghiệp vụ
+      - link "Tồn kho" [ref=f7e37] [cursor=pointer]:
+        - /url: /inventories
+      - link "Đề nghị cấp hàng" [ref=f7e49] [cursor=pointer]:
+        - /url: /requisitions
+      - link "Phiếu xuất kho" [ref=f7e55] [cursor=pointer]:
+        - /url: /deliveries
+      - link "Trả hàng" [ref=f7e61] [cursor=pointer]:
+        - /url: /returns
+      - link "Bán hàng" [ref=f7e67] [cursor=pointer]:
+        - /url: /sales
+      - generic [ref=f7e74]: Báo cáo
+    - generic [ref=f7e75]:
+      - generic [ref=f7e83]:
+        - strong [ref=f7e84]: Cửa hàng Tạp hoá 1
+        - generic [ref=f7e85]: Mã địa điểm CH01
+      - generic [ref=f7e86]: Cửa hàng đang hoạt động
+  - generic [ref=f7e88]:
+    - banner [ref=f7e89]:
+      - button "Mở menu" [ref=f7e90] [cursor=pointer]
+      - generic [ref=f7e92]:
+        - generic [ref=f7e93]:
+          - generic [ref=f7e99]: CH01
+          - generic [ref=f7e100]: /Đề nghị cấp hàng
+        - heading "Đề nghị cấp hàng" [level=2] [ref=f7e101]
+      - button "Mở menu tài khoản" [ref=f7e104] [cursor=pointer]:
+        - generic [ref=f7e105]: H1
+        - generic [ref=f7e106]:
+          - generic [ref=f7e107]: Quản lý cửa hàng 1
+          - generic [ref=f7e108]: Quản lý cửa hàng · Cửa hàng Tạp hoá 1
+    - main [ref=f7e111]:
+      - generic [ref=f7e112]:
+        - generic [ref=f7e113]:
+          - heading "Đề nghị cấp hàng" [level=1] [ref=f7e114]
+          - paragraph [ref=f7e115]: Cửa hàng tạo yêu cầu; kho/admin duyệt hoặc từ chối.
+        - button "Tạo đề nghị" [ref=f7e117] [cursor=pointer]
+      - generic [ref=f7e120]:
+        - generic [ref=f7e121]:
+          - textbox "Tìm mã phiếu hoặc ghi chú…" [ref=f7e123]
+          - combobox [ref=f7e124] [cursor=pointer]:
+            - option "Tất cả trạng thái" [selected]
+            - option "Chờ duyệt"
+            - option "Đã duyệt"
+            - option "Đã tạo phiếu xuất"
+            - option "Từ chối"
+            - option "Đã cấp đủ"
+            - option "Đã huỷ"
+        - table [ref=f7e126]:
+          - rowgroup [ref=f7e127]:
+            - row [ref=f7e128]:
+              - columnheader "Mã phiếu" [ref=f7e129]
+              - columnheader "Cửa hàng" [ref=f7e130]
+              - columnheader "Trạng thái" [ref=f7e131]
+              - columnheader "Số dòng" [ref=f7e132]
+              - columnheader "Ghi chú" [ref=f7e133]
+              - columnheader "Ngày tạo" [ref=f7e134]
+              - columnheader "Thao tác" [ref=f7e135]
+          - rowgroup [ref=f7e136]:
+            - row [ref=f7e137]:
+              - cell [ref=f7e138]:
+                - code [ref=f7e139]: DN20261126001
+              - cell "Cửa hàng Tạp hoá 1" [ref=f7e140]
+              - cell "Đã cấp đủ" [ref=f7e141]
+              - cell "1 dòng" [ref=f7e144]
+              - cell "—" [ref=f7e145]
+              - cell "15:53 26/11/2026" [ref=f7e146]
+              - cell [ref=f7e147]:
+                - button "Chi tiết" [ref=f7e148] [cursor=pointer]
+            - row [ref=f7e149]:
+              - cell [ref=f7e150]:
+                - code [ref=f7e151]: DN20261124004
+              - cell "Cửa hàng Tạp hoá 1" [ref=f7e152]
+              - cell "Đã cấp đủ" [ref=f7e153]
+              - cell "2 dòng" [ref=f7e156]
+              - cell "Bổ sung gạo và bánh cho cửa hàng" [ref=f7e157]
+              - cell "22:30 24/11/2026" [ref=f7e158]
+              - cell [ref=f7e159]:
+                - button "Chi tiết" [ref=f7e160] [cursor=pointer]
+            - row [ref=f7e161]:
+              - cell [ref=f7e162]:
+                - code [ref=f7e163]: DN20261124001
+              - cell "Cửa hàng Tạp hoá 1" [ref=f7e164]
+              - cell "Đã cấp đủ" [ref=f7e165]
+              - cell "2 dòng" [ref=f7e168]
+              - cell "Bổ sung hàng cho cuối tuần" [ref=f7e169]
+              - cell "22:30 24/11/2026" [ref=f7e170]
+              - cell [ref=f7e171]:
+                - button "Chi tiết" [ref=f7e172] [cursor=pointer]
+        - generic [ref=f7e173]:
+          - generic [ref=f7e174]:
+            - text: Tổng
+            - strong [ref=f7e175]: "3"
+            - text: bản ghi · trang 1/1
+          - list [ref=f7e176]:
+            - listitem [ref=f7e177]:
+              - button "Trang trước"
+            - listitem [ref=f7e178]:
+              - button "1" [ref=f7e179] [cursor=pointer]
+            - listitem [ref=f7e180]:
+              - button "Trang sau"

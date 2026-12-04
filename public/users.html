@@ -10,14 +10,16 @@
     <title>Người dùng · ERP Tạp hoá</title>
     <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
     <link rel="stylesheet" href="/assets/css/main.css" />
+    <link rel="stylesheet" href="/assets/css/components.css" />
     <script src="/assets/js/boot.js"></script>
   </head>
   <body data-page="users">
+    <a class="visually-hidden-focusable" href="#main-content">Bỏ qua đến nội dung chính</a>
     <aside class="erp-sidebar" id="erp-sidebar"></aside>
     <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
     <div class="erp-main">
       <header class="erp-topbar" id="erp-topbar"></header>
-      <main class="erp-content">
+      <main class="erp-content" id="main-content">
         <div class="erp-page-header">
           <div>
             <h1>Người dùng</h1>
@@ -34,8 +36,10 @@
           <div class="erp-toolbar">
             <div class="erp-search flex-grow-1">
               <span data-erp-icon="search"></span>
-              <input class="form-control" id="user-search" placeholder="Tìm tên đăng nhập hoặc họ tên…" />
+              <label class="visually-hidden" for="user-search">Tìm người dùng theo tài khoản hoặc họ tên</label>
+              <input class="form-control" id="user-search" type="search" placeholder="Tìm tên đăng nhập hoặc họ tên…" />
             </div>
+            <label class="visually-hidden" for="user-role">Lọc người dùng theo vai trò</label>
             <select class="form-select" id="user-role" style="max-width: 240px">
               <option value="">Tất cả vai trò</option>
               <option value="ADMIN">Quản trị viên</option>
@@ -68,13 +72,13 @@
       </main>
     </div>
 
-    <div class="modal fade" id="user-modal" tabindex="-1">
+    <div class="modal fade" id="user-modal" tabindex="-1" aria-labelledby="user-modal-title">
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
           <form id="user-form">
             <input type="hidden" name="id" />
             <div class="modal-header">
-              <h5 class="modal-title"><span data-erp-icon="users-round"></span>Người dùng</h5>
+              <h5 class="modal-title" id="user-modal-title"><span data-erp-icon="users-round"></span>Người dùng</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">

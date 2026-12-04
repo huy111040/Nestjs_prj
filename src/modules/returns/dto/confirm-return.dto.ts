@@ -4,7 +4,10 @@
 
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
+  ArrayUnique,
   IsArray,
+  IsDefined,
   IsInt,
   IsNumber,
   IsOptional,
@@ -20,7 +23,7 @@ export class ConfirmReturnItemDto {
   itemId: number;
 
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   receivedQuantity: number;
 
@@ -36,9 +39,11 @@ export class ConfirmReturnDto {
   @MaxLength(255)
   note?: string;
 
-  @IsOptional()
+  @IsDefined()
   @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: ConfirmReturnItemDto | null) => item?.itemId)
   @ValidateNested({ each: true })
   @Type(() => ConfirmReturnItemDto)
-  items?: ConfirmReturnItemDto[];
+  items: ConfirmReturnItemDto[];
 }

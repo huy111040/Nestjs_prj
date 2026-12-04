@@ -10,14 +10,16 @@
     <title>Tồn kho · ERP Tạp hoá</title>
     <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
     <link rel="stylesheet" href="/assets/css/main.css" />
+    <link rel="stylesheet" href="/assets/css/components.css" />
     <script src="/assets/js/boot.js"></script>
   </head>
   <body data-page="inventories">
+    <a class="visually-hidden-focusable" href="#main-content">Bỏ qua đến nội dung chính</a>
     <aside class="erp-sidebar" id="erp-sidebar"></aside>
     <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
     <div class="erp-main">
       <header class="erp-topbar" id="erp-topbar"></header>
-      <main class="erp-content">
+      <main class="erp-content" id="main-content">
         <div class="erp-page-header">
           <div>
             <h1>Tồn kho</h1>
@@ -26,29 +28,32 @@
         </div>
 
         <div class="erp-card">
-          <ul class="nav nav-tabs">
+          <ul class="nav nav-tabs" role="tablist" aria-label="Các chế độ xem tồn kho">
             <li class="nav-item">
-              <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#inventory-tab" type="button">
+              <button class="nav-link active" id="inventory-tab-toggle" role="tab" aria-controls="inventory-tab" aria-selected="true" data-bs-toggle="tab" data-bs-target="#inventory-tab" type="button">
                 <span data-erp-icon="boxes"></span>Số tồn
               </button>
             </li>
             <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#history-tab" type="button">
+              <button class="nav-link" id="history-tab-toggle" role="tab" aria-controls="history-tab" aria-selected="false" data-bs-toggle="tab" data-bs-target="#history-tab" type="button">
                 <span data-erp-icon="list-checks"></span>Lịch sử giao dịch
               </button>
             </li>
           </ul>
 
           <div class="tab-content">
-            <div class="tab-pane fade show active" id="inventory-tab">
+            <div class="tab-pane fade show active" id="inventory-tab" role="tabpanel" aria-labelledby="inventory-tab-toggle" tabindex="0">
               <div class="erp-toolbar">
                 <div class="erp-search flex-grow-1">
                   <span data-erp-icon="search"></span>
-                  <input class="form-control" id="inventory-search" placeholder="Tìm SKU hoặc tên sản phẩm…" />
+                  <label class="visually-hidden" for="inventory-search">Tìm tồn kho theo SKU hoặc tên sản phẩm</label>
+                  <input class="form-control" id="inventory-search" type="search" placeholder="Tìm SKU hoặc tên sản phẩm…" />
                 </div>
+                <label class="visually-hidden" for="inventory-location">Lọc tồn kho theo địa điểm</label>
                 <select class="form-select" id="inventory-location" style="max-width: 240px">
                   <option value="">Tất cả địa điểm</option>
                 </select>
+                <label class="visually-hidden" for="inventory-low">Lọc theo mức tồn kho</label>
                 <select class="form-select" id="inventory-low" style="max-width: 168px">
                   <option value="">Tất cả tồn</option>
                   <option value="low">Tồn thấp (&lt;20)</option>
@@ -74,15 +79,18 @@
               <div class="erp-pagination" id="inventory-pagination"></div>
             </div>
 
-            <div class="tab-pane fade" id="history-tab">
+            <div class="tab-pane fade" id="history-tab" role="tabpanel" aria-labelledby="history-tab-toggle" tabindex="0">
               <div class="erp-toolbar">
                 <div class="erp-search flex-grow-1">
                   <span data-erp-icon="search"></span>
-                  <input class="form-control" id="history-search" placeholder="Tìm SKU hoặc ghi chú…" />
+                  <label class="visually-hidden" for="history-search">Tìm lịch sử theo SKU hoặc ghi chú</label>
+                  <input class="form-control" id="history-search" type="search" placeholder="Tìm SKU hoặc ghi chú…" />
                 </div>
+                <label class="visually-hidden" for="history-location">Lọc lịch sử theo địa điểm</label>
                 <select class="form-select" id="history-location" style="max-width: 240px">
                   <option value="">Tất cả địa điểm</option>
                 </select>
+                <label class="visually-hidden" for="history-type">Lọc lịch sử theo loại giao dịch</label>
                 <select class="form-select" id="history-type" style="max-width: 190px">
                   <option value="">Tất cả loại</option>
                   <option value="IMPORT">Nhập kho</option>

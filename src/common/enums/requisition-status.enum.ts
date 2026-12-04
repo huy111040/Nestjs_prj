@@ -14,7 +14,13 @@ export enum RequisitionStatus {
   DELIVERY_CREATED = 'DELIVERY_CREATED',
   /** Bị từ chối kèm lý do (`rejectReason`), không tạo phiếu xuất. */
   REJECTED = 'REJECTED',
-  /** Phiếu xuất đã được duyệt và kho đã trừ tồn: đề nghị hoàn tất. */
+  /** Kho đã xuất phiếu chính và đang chờ cửa hàng xác nhận thực nhận. */
+  IN_TRANSIT = 'IN_TRANSIT',
+  /** Đã nhận một phần, còn thiếu hàng cần xuất bổ sung. */
+  PARTIALLY_FULFILLED = 'PARTIALLY_FULFILLED',
+  /** Đang có phiếu bổ sung được xử lý. */
+  SUPPLEMENT_PENDING = 'SUPPLEMENT_PENDING',
+  /** Cửa hàng đã nhận đủ lượng được duyệt. */
   FULFILLED = 'FULFILLED',
   /** Cửa hàng tự huỷ đề nghị khi còn chờ duyệt. */
   CANCELLED = 'CANCELLED',

@@ -5,14 +5,28 @@
 
 import { requireAuth, isStore, isStoreStaff, isStoreSide, canCreateSale, canCancelSale, ROLE_LABELS } from '../auth.js';
 import { mountLayout } from '../layout.js';
+import { icon } from '../icons.js';
 import { api } from '../api.js';
-import { closeModal, confirmDialog, debounce, emptyRow, escapeHtml, formatCurrency, formatDate, formatDateTime, formatNumber, openModal, renderPagination, statusBadge, toast, todayISO, showLoading } from '../ui.js';
+import { formatDomainEventMessage, subscribeDomainEvents } from '../events.js';
+import { bindQuantitySteppers, closeModal, confirmDialog, debounce, emptyRow, escapeHtml, formatCurrency, formatDate, formatDateTime, formatNumber, highlightListRow, lockSubmitForm, openModal, renderPagination, statusBadge, toast, todayISO, showLoading } from '../ui.js';
+import { readDetailId, readListPage, restoreQueryFilters, syncListUrl } from '../url-state.js';
 
 let profile;
-let page = 1;
+let page = readListPage();
 let sellable = [];
 let activeDetail = null;
 let creators = [];
+let itemRowSequence = 0;
+const initialDetailId = readDetailId();
+const requestedSeller = new URLSearchParams(window.location.search).get('seller');
+const urlFilters = {
+  search: '#sale-search',
+  status: '#sale-status',
+  from: '#sale-from',
+  to: '#sale-to',
+  store: '#sale-store',
+  seller: '#sale-created-by',
+};
 
 try {
   profile = await requireAuth();
@@ -29,6 +43,17 @@ try {
 
   // Bộ lọc cửa hàng chỉ dành cho vai trò xem được nhiều cửa hàng.
   if (backOffice) await loadStoreFilter();
+  restoreQueryFilters({
+    search: urlFilters.search,
+    status: urlFilters.status,
+    from: urlFilters.from,
+    to: urlFilters.to,
+    store: urlFilters.store,
+  });
+  if (requestedSeller && !isStoreStaff(profile) && document.getElementById('sale-created-by')) {
+    await loadSellerFilter();
+    document.getElementById('sale-created-by').value = requestedSeller;
+  }
   // Ô lọc theo người bán chỉ hữu ích với quản lý cửa hàng trở lên,
   // vì nhân viên luôn bị giới hạn ở đơn do chính mình tạo.
   if (!isStoreStaff(profile)) document.getElementById('sale-filter-creator-wrap').classList.remove('d-none');
@@ -37,7 +62,38 @@ try {
   await loadSales();
   bindFilters();
   bindForm();
+  document.getElementById('sale-detail-modal').addEventListener('hidden.bs.modal', () => {
+    syncListUrl({ filters: urlFilters, page, detailId: null });
+  });
+  if (initialDetailId) await showDetail(initialDetailId);
+  subscribeSaleEvents();
 } catch (error) { toast(error.message || 'Không thể tải phiếu bán', 'error'); }
+
+function subscribeSaleEvents() {
+  subscribeDomainEvents({
+    modules: ['sales', 'deliveries', 'returns'],
+    onEvents: async (events) => {
+      const latestSale = [...events].reverse().find((event) => event.module === 'sales');
+      const notice = [...events].reverse().find(
+        (event) => event.actorId !== profile.id && event.module === 'sales',
+      );
+      if (notice) toast(formatDomainEventMessage(notice), 'info', 5000);
+
+      if (canCreateSale(profile)) {
+        await loadSellableProducts().catch(() => {});
+      }
+      if (latestSale) {
+        const highlightId = page === 1 && latestSale.action === 'created' ? latestSale.id : null;
+        await loadSales(highlightId, { silent: true });
+
+        const detailOpen = document.getElementById('sale-detail-modal').classList.contains('show');
+        if (detailOpen && activeDetail?.id && events.some((event) => event.module === 'sales' && event.id === activeDetail.id)) {
+          await showDetail(activeDetail.id, { open: false });
+        }
+      }
+    },
+  });
+}
 
 /**
  * Đổi tiêu đề trang và mô tả theo vai trò: cửa hàng thấy màn bán tại quầy,
@@ -138,9 +194,10 @@ function fillCreatorFilter() {
   select.value = current;
 }
 
-async function loadSales() {
+async function loadSales(highlightId = null, { silent = false } = {}) {
+  syncListUrl({ filters: urlFilters, page });
   const rows = document.getElementById('sale-rows');
-  showLoading(rows, 'Đang tải phiếu bán…');
+  if (!silent) showLoading(rows, 'Đang tải phiếu bán…');
   const search = document.getElementById('sale-search').value.trim();
   const status = document.getElementById('sale-status').value;
   const from = document.getElementById('sale-from').value;
@@ -159,11 +216,14 @@ async function loadSales() {
       ...(storeId && !isStoreSide(profile) ? { storeId } : {}),
     });
     if (!result.items?.length) rows.innerHTML = emptyRow(8, 'Chưa có phiếu bán hàng');
-    else rows.innerHTML = result.items.map((item) => `<tr><td><code>${escapeHtml(item.code)}</code></td><td>${escapeHtml(item.store?.name || '')}</td><td>${escapeHtml(sellerLabel(item.creator))}</td><td>${formatDate(item.saleDate)}</td><td>${statusBadge(item.status)}</td><td class="erp-num erp-money">${formatCurrency(item.totalRevenue)}</td><td>${formatNumber(item.items?.length || 0)} dòng</td><td class="text-end"><button class="btn btn-outline-primary btn-sm" type="button" data-sale-detail="${item.id}">Chi tiết</button></td></tr>`).join('');
+    else rows.innerHTML = result.items.map((item) => `<tr data-sale-row="${item.id}"><td><code>${escapeHtml(item.code)}</code></td><td>${escapeHtml(item.store?.name || '')}</td><td>${escapeHtml(sellerLabel(item.creator))}</td><td>${formatDate(item.saleDate)}</td><td>${statusBadge(item.status)}</td><td class="erp-num erp-money">${formatCurrency(item.totalRevenue)}</td><td>${formatNumber(item.items?.length || 0)} sản phẩm</td><td class="text-end"><button class="btn btn-outline-primary btn-sm" type="button" data-sale-detail="${item.id}" aria-label="Xem chi tiết phiếu bán ${escapeHtml(item.code)}">Chi tiết</button></td></tr>`).join('');
+    if (highlightId && !highlightListRow(`[data-sale-row="${Number(highlightId)}"]`) && !silent) {
+      toast('Phiếu bán đã ghi nhận nhưng không khớp bộ lọc hiện tại.', 'warning');
+    }
     rememberCreators(result.items);
     renderPagination(document.getElementById('sale-pagination'), result.meta, (target) => { page = target; loadSales(); });
     document.querySelectorAll('[data-sale-detail]').forEach((button) => button.addEventListener('click', () => showDetail(Number(button.dataset.saleDetail))));
-  } catch (error) { rows.innerHTML = emptyRow(8, error.message); }
+  } catch (error) { if (!silent) rows.innerHTML = emptyRow(8, error.message); }
 }
 
 /**
@@ -171,11 +231,12 @@ async function loadSales() {
  * Giá từng dòng, tổng doanh thu và số lượng quy đổi không được tính lại từ giá
  * sản phẩm hiện tại để tránh làm sai lịch sử bán hàng đã ghi nhận.
  */
-async function showDetail(id) {
+async function showDetail(id, { open = true } = {}) {
   try {
     activeDetail = await api.get(`/sales/${id}`);
+    syncListUrl({ filters: urlFilters, page, detailId: activeDetail.id });
     document.getElementById('sale-detail-title').textContent = `Phiếu bán ${activeDetail.code}`;
-    document.getElementById('sale-detail-body').innerHTML = `<div class="d-flex justify-content-between mb-3"><div><strong>${escapeHtml(activeDetail.store?.name || '')}</strong><div class="text-secondary small">Người bán: <strong>${escapeHtml(activeDetail.creator?.fullName || activeDetail.creator?.username || '—')}</strong>${activeDetail.creator?.role ? ` · ${escapeHtml(ROLE_LABELS[activeDetail.creator.role] || activeDetail.creator.role)}` : ''}</div><div class="text-secondary small">Ngày bán: ${formatDate(activeDetail.saleDate)} · Lập lúc ${formatDateTime(activeDetail.createdAt)}</div>${activeDetail.status === 'CANCELLED' ? `<div class="alert alert-warning py-2 px-3 mt-2 mb-0 small"><strong>Đã huỷ:</strong> ${escapeHtml(activeDetail.cancelReason || '—')}${activeDetail.cancelledAt ? ` · ${formatDateTime(activeDetail.cancelledAt)}` : ''}</div>` : ''}</div>${statusBadge(activeDetail.status)}</div>${activeDetail.note ? `<div class="alert alert-light border">${escapeHtml(activeDetail.note)}</div>` : ''}<div class="erp-table-wrap"><table class="table"><thead><tr><th>Mã</th><th>Sản phẩm</th><th>ĐVT</th><th class="erp-num">SL bán</th><th class="erp-num">Đơn giá snapshot</th><th class="erp-num">Doanh thu</th></tr></thead><tbody>${(activeDetail.items || []).map((row) => `<tr><td><code>${escapeHtml(row.product?.sku || '')}</code></td><td>${escapeHtml(row.product?.name || '')}</td><td>${escapeHtml(row.unit?.name || '')}</td><td class="erp-num">${formatNumber(row.quantity)}</td><td class="erp-num">${formatCurrency(row.unitPrice)}</td><td class="erp-num erp-money">${formatCurrency(row.revenue)}</td></tr>`).join('')}</tbody><tfoot><tr><th colspan="5" class="text-end">Tổng</th><th class="erp-num">${formatCurrency(activeDetail.totalRevenue)}</th></tr></tfoot></table></div>`;
+    document.getElementById('sale-detail-body').innerHTML = `${statusFilterNotice(activeDetail.status)}<div class="d-flex justify-content-between mb-3"><div><strong>${escapeHtml(activeDetail.store?.name || '')}</strong><div class="text-secondary small">Người bán: <strong>${escapeHtml(activeDetail.creator?.fullName || activeDetail.creator?.username || '—')}</strong>${activeDetail.creator?.role ? ` · ${escapeHtml(ROLE_LABELS[activeDetail.creator.role] || activeDetail.creator.role)}` : ''}</div><div class="text-secondary small">Ngày bán: ${formatDate(activeDetail.saleDate)} · Lập lúc ${formatDateTime(activeDetail.createdAt)}</div>${activeDetail.status === 'CANCELLED' ? `<div class="alert alert-warning py-2 px-3 mt-2 mb-0 small"><strong>Đã huỷ:</strong> ${escapeHtml(activeDetail.cancelReason || '—')}${activeDetail.cancelledAt ? ` · ${formatDateTime(activeDetail.cancelledAt)}` : ''}</div>` : ''}</div>${statusBadge(activeDetail.status)}</div>${activeDetail.note ? `<div class="alert alert-light border">${escapeHtml(activeDetail.note)}</div>` : ''}<div class="erp-table-wrap"><table class="table"><thead><tr><th>Mã</th><th>Sản phẩm</th><th>ĐVT</th><th class="erp-num">SL bán</th><th class="erp-num">Đơn giá snapshot</th><th class="erp-num">Doanh thu</th></tr></thead><tbody>${(activeDetail.items || []).map((row) => `<tr><td><code>${escapeHtml(row.product?.sku || '')}</code></td><td>${escapeHtml(row.product?.name || '')}</td><td>${escapeHtml(row.unit?.name || '')}</td><td class="erp-num">${formatNumber(row.quantity)}</td><td class="erp-num">${formatCurrency(row.unitPrice)}</td><td class="erp-num erp-money">${formatCurrency(row.revenue)}</td></tr>`).join('')}</tbody><tfoot><tr><th colspan="5" class="text-end">Tổng</th><th class="erp-num">${formatCurrency(activeDetail.totalRevenue)}</th></tr></tfoot></table></div>`;
     const actions = document.getElementById('sale-detail-actions');
     actions.innerHTML = '<button class="btn btn-light" type="button" data-bs-dismiss="modal">Đóng</button>';
 
@@ -184,36 +245,39 @@ async function showDetail(id) {
       actions.insertAdjacentHTML('beforeend', '<button class="btn btn-outline-danger" type="button" id="sale-cancel">Huỷ phiếu và hoàn tồn</button>');
       document.getElementById('sale-cancel').addEventListener('click', cancelSale);
     }
-    openModal('sale-detail-modal');
+    if (open) openModal('sale-detail-modal');
   } catch (error) { toast(error.message, 'error'); }
 }
 
-async function cancelSale() {
-  // Huỷ phiếu vừa hoàn tồn vừa loại phiếu khỏi doanh thu nên bắt buộc ghi lý do.
-  const reason = window.prompt(
-    `Nhập lý do huỷ phiếu ${activeDetail.code} (bắt buộc, tối thiểu 3 ký tự):`,
-    '',
-  );
-  if (reason === null) return;
-  if (reason.trim().length < 3) {
-    toast('Vui lòng nhập lý do huỷ ít nhất 3 ký tự', 'warning');
-    return;
-  }
-
-  const yes = await confirmDialog({
-    title: 'Huỷ phiếu bán',
-    message: `Huỷ phiếu ${activeDetail.code} và hoàn lại tồn kho cửa hàng?\nLý do: ${reason.trim()}`,
-    confirmText: 'Huỷ & hoàn tồn',
-    variant: 'danger',
-  });
-  if (!yes) return;
-
+async function cancelSale(event) {
+  const unlock = lockSubmitForm(document.getElementById('sale-detail-modal'), event.currentTarget);
+  if (!unlock) return;
+  const { id, code } = activeDetail;
   try {
-    await api.patch(`/sales/${activeDetail.id}/cancel`, { reason: reason.trim() });
+    const reason = window.prompt(
+      `Nhập lý do huỷ phiếu ${code} (bắt buộc, tối thiểu 3 ký tự):`,
+      '',
+    );
+    if (reason === null) return;
+    if (reason.trim().length < 3) {
+      toast('Vui lòng nhập lý do huỷ ít nhất 3 ký tự', 'warning');
+      return;
+    }
+    const yes = await confirmDialog({
+      title: 'Huỷ phiếu bán',
+      message: `Huỷ phiếu ${code} và hoàn lại tồn kho cửa hàng?\nLý do: ${reason.trim()}`,
+      confirmText: 'Huỷ & hoàn tồn',
+      variant: 'danger',
+    });
+    if (!yes) return;
+    await api.patch(`/sales/${id}/cancel`, { reason: reason.trim() });
     toast('Đã huỷ phiếu và hoàn tồn', 'success');
-    closeModal('sale-detail-modal');
-    await loadSales();
-  } catch (error) { toast(error.message, 'error'); }
+    await Promise.all([showDetail(id), loadSales()]);
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    unlock();
+  }
 }
 
 function bindForm() {
@@ -228,6 +292,7 @@ function bindForm() {
   // Lưu và mở ngay form trống cho khách tiếp theo, phục vụ nhập đơn liên tục tại quầy.
   document.getElementById('sale-save-new')?.addEventListener('click', () => {
     const form = document.getElementById('sale-form');
+    if (form.dataset.submitting === '1' || !form.reportValidity()) return;
     form.dataset.keepOpen = '1';
     form.requestSubmit();
   });
@@ -238,13 +303,16 @@ function bindForm() {
     form.dataset.keepOpen = '';
 
     const items = [...document.querySelectorAll('[data-sale-item]')].map((row) => ({ productId: Number(row.querySelector('[name="productId"]').value), unitId: Number(row.querySelector('[name="unitId"]').value), quantity: Number(row.querySelector('[name="quantity"]').value) }));
-    if (!items.length || items.some((item) => !item.productId || !item.unitId || !Number.isFinite(item.quantity) || item.quantity <= 0)) { toast('Vui lòng nhập đủ dòng hàng và số lượng', 'warning'); return; }
+    if (!items.length || items.some((item) => !item.productId || !item.unitId || !Number.isFinite(item.quantity) || item.quantity <= 0)) { toast('Vui lòng nhập đủ dòng sản phẩm và số lượng', 'warning'); return; }
+    const unlock = lockSubmitForm(form);
+    if (!unlock) return;
     try {
-      await api.post('/sales', { saleDate: form.elements.saleDate.value || undefined, note: form.elements.note.value.trim() || undefined, items });
+      const created = await api.post('/sales', { saleDate: form.elements.saleDate.value || undefined, note: form.elements.note.value.trim() || undefined, items });
       toast('Đã ghi nhận đơn bán', 'success');
       // Cập nhật lại tồn kho để đơn kế tiếp không chọn quá số lượng còn lại.
-      await loadSellableProducts();
-      await loadSales();
+      await loadSellableProducts().catch((error) => toast(error.message, 'warning'));
+      page = 1;
+      await loadSales(created?.id);
       if (keepOpen) {
         resetSaleForm();
       } else {
@@ -254,7 +322,7 @@ function bindForm() {
       toast(error.message, 'error');
       // Tồn kho có thể đã thay đổi do quầy khác bán trước: tải lại để đồng bộ.
       try { await loadSellableProducts(); } catch { /* giữ nguyên danh sách cũ */ }
-    }
+    } finally { unlock(); }
   });
 }
 
@@ -269,10 +337,15 @@ function resetSaleForm() {
 }
 
 function addItemRow() {
-  const container = document.getElementById('sale-item-rows'); const row = document.createElement('div'); row.className = 'erp-unit-row'; row.dataset.saleItem = '';
+  const container = document.getElementById('sale-item-rows');
+  const row = document.createElement('div');
+  const rowNumber = ++itemRowSequence;
+  row.className = 'erp-unit-row';
+  row.dataset.saleItem = '';
   // Ô chọn chỉ gồm mặt hàng còn tồn tại cửa hàng, kèm số tồn để nhân viên biết còn bán được bao nhiêu.
-  row.innerHTML = `<div><label class="form-label">Sản phẩm</label><select class="form-select" name="productId"><option value="">Chọn sản phẩm còn hàng</option>${sellable.map((item) => `<option value="${item.productId}">${escapeHtml(item.sku)} — ${escapeHtml(item.name)} (còn ${formatNumber(item.availableQuantity)} ${escapeHtml(item.baseUnitName || '')})</option>`).join('')}</select></div><div><label class="form-label">ĐVT</label><select class="form-select" name="unitId"><option value="">Chọn sản phẩm trước</option></select></div><div><label class="form-label">Số lượng</label><input class="form-control" name="quantity" type="number" min="0.001" step="0.001" value="1" /></div><button class="btn btn-outline-danger btn-icon" type="button" data-remove-row>×</button>`;
+  row.innerHTML = `<div><label class="form-label" for="sale-product-${rowNumber}">Sản phẩm</label><select class="form-select" id="sale-product-${rowNumber}" name="productId" required><option value="">Chọn sản phẩm còn hàng</option>${sellable.map((item) => `<option value="${item.productId}">${escapeHtml(item.sku)} — ${escapeHtml(item.name)} (còn ${formatNumber(item.availableQuantity)} ${escapeHtml(item.baseUnitName || '')})</option>`).join('')}</select></div><div><label class="form-label" for="sale-unit-${rowNumber}">ĐVT</label><select class="form-select" id="sale-unit-${rowNumber}" name="unitId" required><option value="">Chọn sản phẩm trước</option></select></div><div><label class="form-label" for="sale-quantity-${rowNumber}">Số lượng</label><div class="input-group erp-quantity-control"><button class="btn btn-outline-secondary" type="button" data-quantity-adjust="-1" aria-label="Giảm số lượng" title="Giảm 1">−</button><input class="form-control" id="sale-quantity-${rowNumber}" name="quantity" type="number" min="0" step="0.001" value="1" required /><button class="btn btn-outline-secondary" type="button" data-quantity-adjust="1" aria-label="Tăng số lượng" title="Tăng 1">+</button></div></div><button class="btn btn-outline-danger btn-icon" type="button" data-remove-row aria-label="Bỏ dòng sản phẩm ${rowNumber}" title="Bỏ dòng sản phẩm">${icon('trash-2')}</button>`;
   container.appendChild(row);
+  bindQuantitySteppers(row);
   row.querySelector('[name="productId"]').addEventListener('change', () => fillUnits(row, Number(row.querySelector('[name="productId"]').value)));
   row.querySelector('[name="quantity"]').addEventListener('input', () => updatePreview());
   row.querySelector('[data-remove-row]').addEventListener('click', () => { row.remove(); updatePreview(); });
@@ -287,6 +360,7 @@ function addItemRow() {
 function fillUnits(row, productId) {
   const select = row.querySelector('[name="unitId"]');
   const quantityInput = row.querySelector('[name="quantity"]');
+  row.dataset.currentProductId = productId ? String(productId) : '';
   const item = sellable.find((entry) => entry.productId === productId);
 
   if (!item) {
@@ -347,4 +421,10 @@ function bindFilters() {
     await loadSellerFilter();
     await loadSales();
   });
+}
+
+function statusFilterNotice(status) {
+  const selected = document.getElementById('sale-status').value;
+  if (!selected || selected === status) return '';
+  return `<div class="alert alert-info py-2 small" role="status">Phiếu đã chuyển sang ${escapeHtml(status)} và không còn khớp bộ lọc ${escapeHtml(selected)}. Bộ lọc hiện tại vẫn được giữ.</div>`;
 }

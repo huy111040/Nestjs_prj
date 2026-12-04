@@ -8,6 +8,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   ParseIntPipe,
   Post,
@@ -39,7 +40,8 @@ export class StockImportsController {
   create(
     @Body() dto: CreateStockImportDto,
     @CurrentUser('id') userId: number,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.stockImportsService.create(dto, userId);
+    return this.stockImportsService.create(dto, userId, idempotencyKey);
   }
 }

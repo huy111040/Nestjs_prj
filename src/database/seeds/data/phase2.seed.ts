@@ -107,7 +107,7 @@ export const requisitionSeeds: RequisitionSeed[] = [
   {
     codeIndex: 4,
     storeCode: 'CH01',
-    status: RequisitionStatus.FULFILLED,
+    status: RequisitionStatus.SUPPLEMENT_PENDING,
     note: 'Bổ sung gạo và bánh cho cửa hàng',
     createdBy: 'ch01',
     approvedBy: 'khohang',
@@ -129,7 +129,7 @@ export const requisitionSeeds: RequisitionSeed[] = [
   {
     codeIndex: 6,
     storeCode: 'CH03',
-    status: RequisitionStatus.DELIVERY_CREATED,
+    status: RequisitionStatus.IN_TRANSIT,
     note: 'Bổ sung kẹo và muối cho cửa hàng 3',
     createdBy: 'ch03',
     approvedBy: 'khohang',

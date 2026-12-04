@@ -13,6 +13,7 @@ import { SaleItem } from '../../entities/sale-item.entity';
 import { Sale } from '../../entities/sale.entity';
 import { User } from '../../entities/user.entity';
 import { InventoriesModule } from '../inventories/inventories.module';
+import { EventsModule } from '../events/events.module';
 import { SalesController } from './sales.controller';
 import { SalesService } from './sales.service';
 
@@ -28,6 +29,7 @@ import { SalesService } from './sales.service';
       User,
     ]),
     InventoriesModule,
+    EventsModule,
   ],
   controllers: [SalesController],
   providers: [SalesService],
