@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { WinstonModule } from 'nest-winston';
 import configuration from './config/configuration';
@@ -47,6 +48,19 @@ import { UsersModule } from './modules/users/users.module';
       envFilePath: '.env',
     }),
     WinstonModule.forRoot(winstonConfig),
+    /**
+     * Giới hạn tần suất request toàn cục (chống brute-force/DoS).
+     * Route login/refresh đặt mức riêng chặt hơn trong AuthController.
+     */
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => [
+        {
+          ttl: config.get<number>('throttle.ttl', 60),
+          limit: config.get<number>('throttle.limit', 100),
+        },
+      ],
+    }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -57,7 +71,8 @@ import { UsersModule } from './modules/users/users.module';
         password: config.get<string>('database.password'),
         database: config.get<string>('database.name'),
         entities,
-        synchronize: true,
+        /** Cấu trúc DB quản lý bằng migration (npm run migration:run), không sync lúc boot. */
+        synchronize: false,
         logging: false,
         charset: 'utf8mb4',
         timezone: '+07:00',
@@ -79,6 +94,7 @@ import { UsersModule } from './modules/users/users.module';
     EventsModule,
   ],
   providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
