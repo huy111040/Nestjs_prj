@@ -2,8 +2,8 @@
  * Module gốc của ứng dụng ERP.
  *
  * Nạp cấu hình và kiểm tra .env, kết nối MySQL qua TypeORM, đăng ký Winston,
- * gắn 13 module nghiệp vụ, đăng ký JwtAuthGuard + RolesGuard làm guard toàn cục
- * và áp LoggerMiddleware cho mọi route.
+ * gắn các module nghiệp vụ (kể cả /api/health), đăng ký JwtAuthGuard +
+ * RolesGuard làm guard toàn cục và áp LoggerMiddleware cho mọi route.
  */
 
 import {
@@ -29,6 +29,7 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DeliveriesModule } from './modules/deliveries/deliveries.module';
 import { EventsModule } from './modules/events/events.module';
+import { HealthModule } from './modules/health/health.module';
 import { InventoriesModule } from './modules/inventories/inventories.module';
 import { LocationsModule } from './modules/locations/locations.module';
 import { ProductsModule } from './modules/products/products.module';
@@ -92,6 +93,7 @@ import { UsersModule } from './modules/users/users.module';
     SalesModule,
     DashboardModule,
     EventsModule,
+    HealthModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
