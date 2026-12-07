@@ -11,6 +11,7 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -47,4 +48,17 @@ export class QueryTopProductsDto extends QueryDashboardDto {
   @Min(1)
   @Max(50)
   limit?: number = 10;
+}
+
+export class ExportDashboardWordDto {
+  @IsOptional()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, {
+    message: 'Tháng báo cáo phải có định dạng YYYY-MM',
+  })
+  month?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  storeId?: number;
 }

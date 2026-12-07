@@ -1694,7 +1694,7 @@ a {
   pointer-events: none;
 }
 
-.erp-input-icon > .form-control {
+.erp-input-icon:has(> .erp-icon, > .erp-icon-slot, > span[data-erp-icon]) > .form-control {
   padding-left: 2.4rem;
 }
 

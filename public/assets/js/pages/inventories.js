@@ -170,7 +170,7 @@ async function loadHistory({ silent = false } = {}) {
     });
 
     if (!result.items?.length) {
-      rows.innerHTML = emptyRow(6, 'Chưa có giao dịch kho');
+      rows.innerHTML = emptyRow(7, 'Chưa có giao dịch kho');
     } else {
       rows.innerHTML = result.items.map((item) => `<tr>
         <td class="text-secondary small">${formatDateTime(item.createdAt)}</td>
@@ -178,6 +178,7 @@ async function loadHistory({ silent = false } = {}) {
         <td><strong>${escapeHtml(item.product?.name || '')}</strong><div class="small text-secondary">${escapeHtml(item.product?.sku || '')}</div></td>
         <td>${historyTypeLabel(item.type)}</td>
         <td class="erp-num ${Number(item.quantityChange) < 0 ? 'text-danger' : 'text-success'}">${Number(item.quantityChange) > 0 ? '+' : ''}${formatNumber(item.quantityChange)}</td>
+        <td>${escapeHtml(item.product?.baseUnit?.name || '—')}</td>
         <td class="text-secondary small">${escapeHtml(item.note || '—')}</td>
       </tr>`).join('');
     }
@@ -187,7 +188,7 @@ async function loadHistory({ silent = false } = {}) {
       loadHistory();
     });
   } catch (error) {
-    if (!silent) rows.innerHTML = emptyRow(6, error.message);
+    if (!silent) rows.innerHTML = emptyRow(7, error.message);
   }
 }
 

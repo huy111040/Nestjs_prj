@@ -24,6 +24,17 @@
             <h1>Tổng quan</h1>
             <p>Số liệu vận hành và hiệu quả kho/cửa hàng.</p>
           </div>
+          <div class="erp-page-header__actions erp-dashboard-actions">
+            <label class="visually-hidden" for="dashboard-month">Chọn tháng thống kê</label>
+            <input class="form-control" id="dashboard-month" type="month" />
+            <label class="visually-hidden" for="dashboard-store">Lọc theo cửa hàng</label>
+            <select class="form-select" id="dashboard-store" hidden>
+              <option value="">Tất cả cửa hàng (gộp kho TT)</option>
+            </select>
+            <button class="btn btn-primary" id="btn-export-word" type="button">
+              <span data-erp-icon="download"></span>Xuất báo cáo Word
+            </button>
+          </div>
         </div>
         <section class="erp-dashboard-opening" aria-labelledby="dashboard-opening-title">
           <div class="erp-dashboard-opening__copy">

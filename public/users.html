@@ -95,7 +95,12 @@
                   <label class="form-label" for="user-password">
                     Mật khẩu <span id="password-hint" class="text-secondary fw-normal">(tối thiểu 6 ký tự)</span>
                   </label>
-                  <input class="form-control" id="user-password" name="password" type="password" minlength="6" maxlength="72" />
+                  <div class="erp-input-icon">
+                    <input class="form-control" id="user-password" name="password" type="password" minlength="6" maxlength="72" autocomplete="new-password" />
+                    <button class="erp-input-toggle" id="user-password-toggle" type="button" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện mật khẩu">
+                      <span data-erp-icon="eye"></span>
+                    </button>
+                  </div>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label" for="user-modal-role">Vai trò *</label>

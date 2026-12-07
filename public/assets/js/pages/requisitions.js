@@ -17,6 +17,9 @@ let products = [];
 let activeDetail = null;
 let itemRowSequence = 0;
 let switchingFromDetail = false;
+let approveCloseAction = 'none';
+let rejectOrigin = 'detail';
+let rejectSubmitted = false;
 const initialDetailId = readDetailId();
 const urlFilters = { search: '#requisition-search', status: '#requisition-status' };
 
@@ -180,14 +183,29 @@ async function approveRequisition(event) {
   }
 }
 
-async function rejectRequisition(event) {
+function prepareRejectModal() {
   const form = document.getElementById('requisition-reject-form');
   form.reset();
   clearRejectErrors();
   document.getElementById('requisition-reject-context').textContent =
     `Phiếu ${activeDetail.code} · Trạng thái hiện tại: ${activeDetail.status}`;
-  reopenDetailAfterModalCloses('requisition-reject-modal');
+}
+
+async function rejectRequisition() {
+  rejectOrigin = 'detail';
+  rejectSubmitted = false;
+  prepareRejectModal();
   switchFromDetail('requisition-reject-modal');
+}
+
+function rejectFromApproval() {
+  const approveModal = document.getElementById('requisition-approve-modal');
+  if (!activeDetail || !approveModal?.classList.contains('show')) return;
+  approveCloseAction = 'none';
+  rejectOrigin = 'approve';
+  rejectSubmitted = false;
+  prepareRejectModal();
+  switchModal('requisition-approve-modal', () => openModal('requisition-reject-modal'));
 }
 
 async function openApprovalModal(event) {
@@ -237,7 +255,7 @@ async function openApprovalModal(event) {
       input.addEventListener('input', updateApprovedTotal);
     });
     updateApprovedTotal();
-    reopenDetailAfterModalCloses('requisition-approve-modal');
+    approveCloseAction = 'detail';
     switchFromDetail('requisition-approve-modal');
   } catch (error) {
     toast(error.message, 'error');
@@ -342,6 +360,12 @@ function bindApprovalForm() {
     event.preventDefault();
     approveRequisition(event);
   });
+  document.getElementById('approve-reject')?.addEventListener('click', rejectFromApproval);
+  document.getElementById('requisition-approve-modal').addEventListener('hidden.bs.modal', () => {
+    const action = approveCloseAction;
+    approveCloseAction = 'none';
+    if (action === 'detail' && activeDetail) showDetail(activeDetail.id);
+  });
 }
 
 function updateApprovedTotal() {
@@ -390,6 +414,7 @@ function bindRejectForm() {
     try {
       await api.patch(`/requisitions/${activeDetail.id}/reject`, { reason: input.value.trim() });
       toast('Đã từ chối đề nghị', 'success');
+      rejectSubmitted = true;
       closeModal('requisition-reject-modal');
       await loadRequisitions();
     } catch (error) {
@@ -399,6 +424,15 @@ function bindRejectForm() {
     } finally {
       unlock();
     }
+  });
+  document.getElementById('requisition-reject-modal').addEventListener('hidden.bs.modal', () => {
+    if (!activeDetail) return;
+    if (!rejectSubmitted && rejectOrigin === 'approve') {
+      approveCloseAction = 'detail';
+      openModal('requisition-approve-modal');
+      return;
+    }
+    showDetail(activeDetail.id);
   });
 }
 
@@ -423,12 +457,6 @@ function hideRejectApiError() {
   const error = document.getElementById('requisition-reject-api-error');
   error.textContent = '';
   error.classList.add('d-none');
-}
-
-function reopenDetailAfterModalCloses(modalId) {
-  document.getElementById(modalId).addEventListener('hidden.bs.modal', () => {
-    if (activeDetail) showDetail(activeDetail.id);
-  }, { once: true });
 }
 
 function switchFromDetail(nextModalId) {

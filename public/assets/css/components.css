@@ -34,6 +34,23 @@
   box-shadow: var(--shadow-raised);
 }
 
+[hidden] {
+  display: none !important;
+}
+
+.erp-dashboard-actions {
+  align-items: center;
+}
+
+.erp-dashboard-actions .form-control {
+  width: auto;
+  min-width: 158px;
+}
+
+.erp-dashboard-actions .form-select {
+  max-width: 245px;
+}
+
 .erp-sidebar__brand {
   background: var(--color-surface-sidebar);
 }
@@ -1152,6 +1169,12 @@ textarea.form-control {
 }
 
 @media (max-width: 767.98px) {
+  .erp-dashboard-actions .form-control,
+  .erp-dashboard-actions .form-select {
+    flex: 1 1 150px;
+    max-width: none;
+  }
+
   .erp-content {
     padding: 1rem;
   }

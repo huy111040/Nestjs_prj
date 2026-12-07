@@ -126,9 +126,22 @@ function bindRowActions(items) {
   });
 }
 
+function setPasswordVisibility(visible) {
+  const input = document.getElementById('user-password');
+  const toggle = document.getElementById('user-password-toggle');
+  if (!input || !toggle) return;
+  input.type = visible ? 'text' : 'password';
+  toggle.innerHTML = icon(visible ? 'eye-off' : 'eye');
+  const label = visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu';
+  toggle.setAttribute('aria-label', label);
+  toggle.setAttribute('title', label);
+  toggle.setAttribute('aria-pressed', String(visible));
+}
+
 function openUserForm(item) {
   const form = document.getElementById('user-form');
   form.reset();
+  setPasswordVisibility(false);
   form.elements.id.value = '';
   form.elements.username.readOnly = false;
   form.elements.password.required = true;
@@ -189,6 +202,10 @@ function syncLocationRole() {
 function bindForm() {
   document.getElementById('user-create').addEventListener('click', () => openUserForm(null));
   document.getElementById('user-modal-role').addEventListener('change', syncLocationRole);
+  document.getElementById('user-password-toggle')?.addEventListener('click', () => {
+    const input = document.getElementById('user-password');
+    setPasswordVisibility(input?.type !== 'text');
+  });
 
   document.getElementById('user-form').addEventListener('submit', async (event) => {
     event.preventDefault();

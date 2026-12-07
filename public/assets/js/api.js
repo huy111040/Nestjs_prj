@@ -72,7 +72,7 @@ export async function refreshSession() {
   return refreshPromise;
 }
 
-async function request(path, options = {}, allowRetry = true) {
+async function fetchWithRefresh(path, options = {}, allowRetry = true) {
   const { method = 'GET', body, query, headers, ...rest } = options;
 
   // Mọi thao tác ghi có thể bị gửi lại khi người dùng double-click hoặc khi
@@ -100,7 +100,7 @@ async function request(path, options = {}, allowRetry = true) {
   if (response.status === 401 && allowRetry && !path.startsWith('/auth/')) {
     const refreshed = await refreshSession();
     if (refreshed) {
-      return request(path, { ...options, headers: requestHeaders }, false);
+      return fetchWithRefresh(path, { ...options, headers: requestHeaders }, false);
     }
     redirectToLogin();
     throw Object.assign(new Error('Phiên đăng nhập đã hết hạn'), {
@@ -108,9 +108,8 @@ async function request(path, options = {}, allowRetry = true) {
     });
   }
 
-  const payload = await parseBody(response);
-
   if (!response.ok) {
+    const payload = await parseBody(response);
     const error = new Error(
       extractMessage(payload, `Yêu cầu thất bại (${response.status})`),
     );
@@ -119,7 +118,31 @@ async function request(path, options = {}, allowRetry = true) {
     throw error;
   }
 
+  return response;
+}
+
+async function request(path, options = {}) {
+  const response = await fetchWithRefresh(path, options);
+  const payload = await parseBody(response);
   return payload?.data ?? payload;
+}
+
+function parseFilename(header, fallback) {
+  if (!header) return fallback;
+  const utfMatch = header.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utfMatch) return decodeURIComponent(utfMatch[1]);
+  const match = header.match(/filename="?([^";]+)"?/i);
+  return match?.[1] || fallback;
+}
+
+async function download(path, query, fallbackFilename = 'bao-cao.docx') {
+  const response = await fetchWithRefresh(path, { method: 'GET', query });
+  const blob = await response.blob();
+  const filename = parseFilename(
+    response.headers.get('Content-Disposition'),
+    fallbackFilename,
+  );
+  return { blob, filename };
 }
 
 export function redirectToLogin() {
@@ -137,4 +160,5 @@ export const api = {
   patch: (path, body) => request(path, { method: 'PATCH', body }),
   put: (path, body) => request(path, { method: 'PUT', body }),
   delete: (path) => request(path, { method: 'DELETE' }),
+  download,
 };
