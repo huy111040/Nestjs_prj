@@ -91,8 +91,9 @@ export class UsersService {
 
   /**
    * Tạo tài khoản, mã hóa mật khẩu và gán địa điểm theo vai trò.
-   * ADMIN không gán địa điểm; STORE_MANAGER và STORE_STAFF bắt buộc gán một cửa hàng
-   * đúng loại; WAREHOUSE_MANAGER có thể gán kho trung tâm khi địa điểm được chỉ định.
+   * ADMIN không gán địa điểm; STORE_MANAGER và STORE_STAFF bắt buộc gán một cửa
+   * hàng đúng loại; WAREHOUSE_MANAGER bắt buộc gán một kho đúng loại
+   * (multi-warehouse — xem resolveLocation).
    */
   async create(dto: CreateUserDto) {
     const exists = await this.userRepository.findOne({
@@ -190,15 +191,26 @@ export class UsersService {
       if (!location || location.type !== LocationType.STORE) {
         throw new BadRequestException('Cửa hàng được gán không hợp lệ');
       }
+      if (!location.isActive) {
+        throw new BadRequestException('Cửa hàng được gán đã ngừng hoạt động');
+      }
       return locationId;
     }
 
-    if (role === Role.WAREHOUSE_MANAGER && locationId) {
+    if (role === Role.WAREHOUSE_MANAGER) {
+      // Multi-warehouse: QL kho bắt buộc phải gắn với đúng một kho
+      // (locationId là nguồn quyết định phạm vi kho của tài khoản này).
+      if (!locationId) {
+        throw new BadRequestException('Quản lý kho phải được gán kho');
+      }
       const location = await this.locationRepository.findOne({
         where: { id: locationId },
       });
       if (!location || location.type !== LocationType.WAREHOUSE) {
         throw new BadRequestException('Kho được gán không hợp lệ');
+      }
+      if (!location.isActive) {
+        throw new BadRequestException('Kho được gán đã ngừng hoạt động');
       }
       return locationId;
     }

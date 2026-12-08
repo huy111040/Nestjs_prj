@@ -19,6 +19,7 @@ import {
 
 const content = document.getElementById('dashboard-content');
 const monthInput = document.getElementById('dashboard-month');
+const warehouseSelect = document.getElementById('dashboard-warehouse');
 const storeSelect = document.getElementById('dashboard-store');
 const exportBtn = document.getElementById('btn-export-word');
 let profile;
@@ -49,7 +50,14 @@ function currentFilters() {
   const canPickStore =
     profile?.role === 'ADMIN' || profile?.role === 'WAREHOUSE_MANAGER';
   const storeId = canPickStore && storeSelect?.value ? Number(storeSelect.value) : undefined;
-  return { month, from, to, storeId };
+  // Quản lý kho luôn bị ép về kho của mình ở backend nên không cần gửi;
+  // ADMIN chọn kho từ dropdown (đề phòng chọn cả kho lẫn cửa hàng thì
+  // backend sẽ ưu tiên cửa hàng).
+  const warehouseId =
+    profile?.role === 'ADMIN' && warehouseSelect?.value
+      ? Number(warehouseSelect.value)
+      : undefined;
+  return { month, from, to, storeId, warehouseId };
 }
 
 try {
@@ -60,6 +68,7 @@ try {
   });
 
   if (monthInput) monthInput.value = currentMonthValue();
+  await initWarehouseFilter();
   await initStoreFilter();
   bindDashboardActions();
   await loadDashboard();
@@ -71,6 +80,45 @@ try {
 } catch (error) {
   if (error.message !== 'FORBIDDEN' && error.message !== 'UNAUTHENTICATED') {
     toast(error.message || 'Không thể tải dashboard', 'error');
+  }
+}
+
+/**
+ * Dropdown lọc theo kho (STEP 9, đa kho): ADMIN chọn được; WAREHOUSE_MANAGER
+ * chỉ xem được số liệu của kho mình nên dropdown bị khoá vào đúng kho đó.
+ */
+async function initWarehouseFilter() {
+  if (!warehouseSelect) return;
+  const canPickWarehouse = profile.role === 'ADMIN' || profile.role === 'WAREHOUSE_MANAGER';
+  if (!canPickWarehouse) {
+    warehouseSelect.hidden = true;
+    warehouseSelect.value = '';
+    return;
+  }
+
+  warehouseSelect.hidden = false;
+  try {
+    const locations = await api.get('/locations', {
+      limit: 100,
+      type: 'WAREHOUSE',
+      isActive: 'true',
+    });
+    const warehouses = locations.items || [];
+    warehouseSelect.innerHTML = [
+      '<option value="">Tất cả kho</option>',
+      ...warehouses.map(
+        (warehouse) =>
+          `<option value="${warehouse.id}">${escapeHtml(warehouse.code)} — ${escapeHtml(warehouse.name)}</option>`,
+      ),
+    ].join('');
+
+    if (profile.role === 'WAREHOUSE_MANAGER') {
+      // Kho của quản lý kho là bắt buộc (backend cũng ép lại), nên khoá dropdown.
+      warehouseSelect.value = profile.locationId ? String(profile.locationId) : '';
+      warehouseSelect.disabled = true;
+    }
+  } catch (error) {
+    toast(error.message || 'Không thể tải danh sách kho', 'warning');
   }
 }
 
@@ -89,7 +137,7 @@ async function initStoreFilter() {
     const locations = await api.get('/locations', { limit: 100 });
     const stores = (locations.items || []).filter((item) => item.type === 'STORE');
     storeSelect.innerHTML = [
-      '<option value="">Tất cả cửa hàng (gộp kho TT)</option>',
+      '<option value="">Tất cả cửa hàng</option>',
       ...stores.map(
         (store) =>
           `<option value="${store.id}">${escapeHtml(store.code)} — ${escapeHtml(store.name)}</option>`,
@@ -108,6 +156,10 @@ function bindDashboardActions() {
     loadDashboard();
   });
 
+  warehouseSelect?.addEventListener('change', () => {
+    loadDashboard();
+  });
+
   storeSelect?.addEventListener('change', () => {
     loadDashboard();
   });
@@ -117,7 +169,7 @@ function bindDashboardActions() {
 
 async function exportWordReport() {
   if (!exportBtn) return;
-  const { month, storeId } = currentFilters();
+  const { month, storeId, warehouseId } = currentFilters();
   const originalHtml = exportBtn.innerHTML;
   exportBtn.disabled = true;
   exportBtn.textContent = 'Đang xuất file…';
@@ -125,7 +177,11 @@ async function exportWordReport() {
   try {
     const { blob, filename } = await api.download(
       '/dashboard/export-word',
-      { month, ...(storeId ? { storeId } : {}) },
+      {
+        month,
+        ...(storeId ? { storeId } : {}),
+        ...(warehouseId ? { warehouseId } : {}),
+      },
       `bao-cao-thong-ke-${month}.docx`,
     );
     const url = URL.createObjectURL(blob);
@@ -159,8 +215,13 @@ function subscribeDashboardEvents() {
 async function loadDashboard({ silent = false } = {}) {
   if (!silent) showLoading(content, 'Đang tải dữ liệu tổng quan…');
 
-  const { from, to, storeId } = currentFilters();
-  const params = { from, to, ...(storeId ? { storeId } : {}) };
+  const { from, to, storeId, warehouseId } = currentFilters();
+  const params = {
+    from,
+    to,
+    ...(storeId ? { storeId } : {}),
+    ...(warehouseId ? { warehouseId } : {}),
+  };
 
   try {
     const [summary, revenueByStore, topProducts, categoryStructure] =

@@ -34,6 +34,18 @@ export class Requisition {
   @Column({ name: 'store_id' })
   storeId: number;
 
+  /**
+   * Kho xuất hàng cho đề nghị — multi-warehouse.
+   * Nguồn: locations.warehouse_id của store (suy lúc tạo đề nghị),
+   * không cho phép client tuỳ ý chọn. FK RESTRICT để không xoá kho còn dùng.
+   */
+  @ManyToOne(() => Location, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'warehouse_id' })
+  warehouse: Location;
+
+  @Column({ name: 'warehouse_id' })
+  warehouseId: number;
+
   @Column({
     type: 'enum',
     enum: RequisitionStatus,

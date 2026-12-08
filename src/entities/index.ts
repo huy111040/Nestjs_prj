@@ -20,6 +20,7 @@ import { StockImport } from './stock-import.entity';
 import { StockImportItem } from './stock-import-item.entity';
 import { StockReturn } from './stock-return.entity';
 import { StockReturnItem } from './stock-return-item.entity';
+import { StoreWarehouseRule } from './store-warehouse-rule.entity';
 import { Unit } from './unit.entity';
 import { User } from './user.entity';
 
@@ -42,6 +43,7 @@ export {
   StockImportItem,
   StockReturn,
   StockReturnItem,
+  StoreWarehouseRule,
   Unit,
   User,
 };
@@ -67,4 +69,5 @@ export const entities = [
   StockReturnItem,
   Sale,
   SaleItem,
+  StoreWarehouseRule,
 ];

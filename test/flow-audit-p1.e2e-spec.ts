@@ -78,9 +78,13 @@ describe('Flow audit P1 (HTTP + MySQL)', () => {
     app.setGlobalPrefix('api');
     app.use((req, _res, next) => {
       const role = req.headers['x-test-role'];
+      // Multi-warehouse: QL kho phải có locationId = kho đang test (closure chỉ
+      // chạy khi có request, lúc này store/warehouse đã được gán ở beforeAll).
       req.user = role === Role.STORE_MANAGER
         ? { id: 1, role, locationId: store.id }
-        : { id: 2, role };
+        : role === Role.WAREHOUSE_MANAGER
+          ? { id: 2, role, locationId: warehouse.id }
+          : { id: 2, role };
       next();
     });
     app.useGlobalGuards(module.get(RolesGuard));
@@ -94,6 +98,10 @@ describe('Flow audit P1 (HTTP + MySQL)', () => {
 
     store = await db.manager.save(Location, { code: 'CH', name: 'Store', type: LocationType.STORE });
     warehouse = await db.manager.save(Location, { code: 'KHO', name: 'Warehouse', type: LocationType.WAREHOUSE });
+    // Multi-warehouse: cửa hàng phải gắn kho phục vụ để service suy ra kho đích.
+    // Dùng update() vì save() với object literal không xác định được entity class.
+    store.warehouseId = warehouse.id;
+    await db.manager.update(Location, store.id, { warehouseId: warehouse.id });
     const category = await db.manager.save(Category, { name: 'Test category' });
     unit = await db.manager.save(Unit, { name: 'Unit' });
     product = await db.manager.save(Product, { sku: 'P1', name: 'Product', categoryId: category.id, baseUnitId: unit.id });
@@ -242,9 +250,14 @@ describe('Flow audit P1 (HTTP + MySQL)', () => {
   });
 
   it('requires all return lines and adds only the received quantities to inventory', async () => {
+    // Multi-warehouse: phiếu trả phải truy vết phiếu xuất gốc đã nhận của store.
+    const delivery = await createDelivery(5);
+    await approveDelivery(delivery.id).expect(200);
+    await confirmDelivery(delivery.id, delivery.items[0].id, 5).expect(200);
     const { body: stockReturn } = await api()
       .post('/api/returns').set('x-test-role', Role.STORE_MANAGER)
       .send({
+        deliveryId: delivery.id,
         reason: ReturnReason.OTHER,
         items: [product, secondProduct].map((item) => ({ productId: item.id, unitId: unit.id, quantity: 4 })),
       }).expect(201);

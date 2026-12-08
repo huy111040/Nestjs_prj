@@ -1,10 +1,11 @@
 /**
- * Đăng ký ReturnsService với repository phiếu trả, sản phẩm, ĐVT, địa điểm;
- * phụ thuộc InventoriesModule để trừ/cộng tồn kho.
+ * Đăng ký ReturnsService với repository phiếu trả, sản phẩm, ĐVT, địa điểm,
+ * phiếu xuất (truy vết gốc); phụ thuộc InventoriesModule để trừ/cộng tồn kho.
  */
 
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Delivery } from '../../entities/delivery.entity';
 import { Location } from '../../entities/location.entity';
 import { ProductUnit } from '../../entities/product-unit.entity';
 import { Product } from '../../entities/product.entity';
@@ -23,6 +24,7 @@ import { ReturnsService } from './returns.service';
       Product,
       ProductUnit,
       Location,
+      Delivery,
     ]),
     InventoriesModule,
     EventsModule,

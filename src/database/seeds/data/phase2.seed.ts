@@ -58,6 +58,8 @@ export interface ReturnSeedItem {
 export interface ReturnSeed {
   codeIndex: number;
   storeCode: string;
+  /** Chỉ số phiếu xuất gốc mà phiếu trả này hướng tới (bắt buộc). */
+  deliveryIndex: number;
   status: ReturnStatus;
   reason: ReturnReason;
   note?: string;
@@ -138,6 +140,20 @@ export const requisitionSeeds: RequisitionSeed[] = [
       { sku: 'SP015', unit: 'Bịch', quantity: 2, approvedQuantity: 2 },
     ],
   },
+  {
+    codeIndex: 7,
+    storeCode: 'CH03',
+    status: RequisitionStatus.FULFILLED,
+    note: 'Bổ sung hàng từ kho phụ cho cửa hàng 3',
+    createdBy: 'ch03',
+    approvedBy: 'kho2',
+    items: [
+      { sku: 'SP005', unit: 'Lốc', quantity: 2, approvedQuantity: 2 },
+      { sku: 'SP006', unit: 'Thùng', quantity: 1, approvedQuantity: 1 },
+      { sku: 'SP007', unit: 'Thùng', quantity: 2, approvedQuantity: 2 },
+      { sku: 'SP008', unit: 'Thùng', quantity: 2, approvedQuantity: 2 },
+    ],
+  },
 ];
 
 export const deliverySeeds: DeliverySeed[] = [
@@ -212,12 +228,29 @@ export const deliverySeeds: DeliverySeed[] = [
       { sku: 'SP015', unit: 'Bịch', quantity: 2 },
     ],
   },
+  {
+    codeIndex: 6,
+    requisitionIndex: 7,
+    storeCode: 'CH03',
+    status: DeliveryStatus.RECEIVED,
+    note: 'Kho phụ xuất hàng cho cửa hàng 3',
+    createdBy: 'kho2',
+    approvedBy: 'kho2',
+    receivedBy: 'ch03',
+    items: [
+      { sku: 'SP005', unit: 'Lốc', quantity: 2, receivedQuantity: 2 },
+      { sku: 'SP006', unit: 'Thùng', quantity: 1, receivedQuantity: 1 },
+      { sku: 'SP007', unit: 'Thùng', quantity: 2, receivedQuantity: 2 },
+      { sku: 'SP008', unit: 'Thùng', quantity: 2, receivedQuantity: 2 },
+    ],
+  },
 ];
 
 export const returnSeeds: ReturnSeed[] = [
   {
     codeIndex: 1,
     storeCode: 'CH02',
+    deliveryIndex: 4,
     status: ReturnStatus.RECEIVED,
     reason: ReturnReason.DAMAGED,
     note: 'Móp vỏ khi vận chuyển',
@@ -229,6 +262,7 @@ export const returnSeeds: ReturnSeed[] = [
   {
     codeIndex: 2,
     storeCode: 'CH01',
+    deliveryIndex: 2,
     status: ReturnStatus.PENDING,
     reason: ReturnReason.EXCESS,
     note: 'Đặt dư so với nhu cầu',
@@ -238,6 +272,7 @@ export const returnSeeds: ReturnSeed[] = [
   {
     codeIndex: 3,
     storeCode: 'CH03',
+    deliveryIndex: 1,
     status: ReturnStatus.REJECTED,
     reason: ReturnReason.EXPIRED,
     note: 'Hàng cận hạn',
@@ -245,5 +280,17 @@ export const returnSeeds: ReturnSeed[] = [
     createdBy: 'ch03',
     approvedBy: 'khohang',
     items: [{ sku: 'SP006', unit: 'Hộp', quantity: 1 }],
+  },
+  {
+    codeIndex: 4,
+    storeCode: 'CH03',
+    deliveryIndex: 6,
+    status: ReturnStatus.RECEIVED,
+    reason: ReturnReason.EXCESS,
+    note: 'Trả lại kho phụ phần dầu ăn đặt dư',
+    createdBy: 'ch03',
+    approvedBy: 'kho2',
+    receivedBy: 'kho2',
+    items: [{ sku: 'SP008', unit: 'Thùng', quantity: 1, receivedQuantity: 1 }],
   },
 ];

@@ -199,6 +199,8 @@ export class InventoriesService {
    * hàm luôn ưu tiên locationId trong hồ sơ người dùng để ngăn xem dữ liệu cửa hàng khác.
    * Nhân viên bán hàng (STORE_STAFF) cũng bị giới hạn y như vậy để chỉ tra cứu tồn
    * kho tại cửa hàng mình đang làm việc.
+   * Quản lý kho (WAREHOUSE_MANAGER) có locationId trỏ tới kho của mình sẽ bị khóa
+   * phạm vi vào đúng kho đó (multi-warehouse — phương án B).
    */
   private resolveLocationId(
     requestedLocationId: number | undefined,
@@ -209,6 +211,9 @@ export class InventoriesService {
         throw new ForbiddenException('Tài khoản chưa được gán cửa hàng');
       }
       return user.locationId;
+    }
+    if (user.role === Role.WAREHOUSE_MANAGER) {
+      return user.locationId ?? requestedLocationId;
     }
     return requestedLocationId;
   }

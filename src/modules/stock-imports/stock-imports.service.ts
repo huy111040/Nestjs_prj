@@ -3,17 +3,14 @@
  * bản, sinh mã PN + ngày và cộng tồn kho kèm ghi thẻ kho trong một transaction.
  */
 
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
 import { createIdempotently } from '../../common/idempotency/idempotency.service';
 import { LocationType } from '../../common/enums/location-type.enum';
+import { Role } from '../../common/enums/role.enum';
+import { AuthUser } from '../../decorators/current-user.decorator';
 import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
 import { Location } from '../../entities/location.entity';
@@ -44,9 +41,18 @@ export class StockImportsService {
     @Optional() private readonly eventsService?: EventsService,
   ) {}
 
-  async findAll(query: QueryStockImportsDto) {
+  async findAll(query: QueryStockImportsDto, user?: AuthUser) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+
+    // QL kho chỉ xem được phiếu nhập của kho mình quản lý (multi-warehouse).
+    let locationId = query.locationId;
+    if (user?.role === Role.WAREHOUSE_MANAGER) {
+      if (!user.locationId) {
+        throw new ForbiddenException('Tài khoản chưa được gán kho');
+      }
+      locationId = user.locationId;
+    }
 
     const qb = this.importRepository
       .createQueryBuilder('import')
@@ -58,10 +64,9 @@ export class StockImportsService {
       .skip((page - 1) * limit)
       .take(limit);
 
-    if (query.locationId) {
-      qb.andWhere('import.locationId = :locationId', {
-        locationId: query.locationId,
-      });
+    if (locationId) {
+      // Dùng biến cục bộ (đã ép về kho của WM), không dùng query.locationId.
+      qb.andWhere('import.locationId = :locationId', { locationId });
     }
     if (query.search) {
       qb.andWhere('(import.code LIKE :search OR import.note LIKE :search)', {
@@ -96,7 +101,8 @@ export class StockImportsService {
     return stockImport;
   }
 
-  async create(dto: CreateStockImportDto, userId: number, idempotencyKey?: string) {
+  async create(dto: CreateStockImportDto, user: AuthUser, idempotencyKey?: string) {
+    const userId = user.id;
     const location = await this.locationRepository.findOne({
       where: { id: dto.locationId },
     });
@@ -104,7 +110,20 @@ export class StockImportsService {
       throw new BadRequestException('Kho không tồn tại');
     }
     if (location.type !== LocationType.WAREHOUSE) {
-      throw new BadRequestException('Chỉ được nhập kho vào kho trung tâm');
+      throw new BadRequestException('Chỉ được nhập hàng vào kho');
+    }
+    // Không cho nhập kho vào kho đã ngừng hoạt động (ADMIN cũng bị chặn).
+    if (!location.isActive) {
+      throw new BadRequestException('Kho không còn hoạt động');
+    }
+    // QL kho chỉ nhập được vào kho của mình (multi-warehouse — phương án B).
+    if (user.role === Role.WAREHOUSE_MANAGER) {
+      if (!user.locationId) {
+        throw new ForbiddenException('Tài khoản chưa được gán kho');
+      }
+      if (user.locationId !== dto.locationId) {
+        throw new ForbiddenException('Bạn chỉ có thể nhập kho vào kho được giao');
+      }
     }
 
     const preparedItems = await this.prepareItems(dto);

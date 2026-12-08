@@ -15,7 +15,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { Role } from '../../common/enums/role.enum';
-import { CurrentUser } from '../../decorators/current-user.decorator';
+import { AuthUser, CurrentUser } from '../../decorators/current-user.decorator';
 import { Roles } from '../../decorators/roles.decorator';
 import { CreateStockImportDto } from './dto/create-stock-import.dto';
 import { QueryStockImportsDto } from './dto/query-stock-imports.dto';
@@ -27,8 +27,8 @@ export class StockImportsController {
   constructor(private readonly stockImportsService: StockImportsService) {}
 
   @Get()
-  findAll(@Query() query: QueryStockImportsDto) {
-    return this.stockImportsService.findAll(query);
+  findAll(@Query() query: QueryStockImportsDto, @CurrentUser() user: AuthUser) {
+    return this.stockImportsService.findAll(query, user);
   }
 
   @Get(':id')
@@ -39,9 +39,9 @@ export class StockImportsController {
   @Post()
   create(
     @Body() dto: CreateStockImportDto,
-    @CurrentUser('id') userId: number,
+    @CurrentUser() user: AuthUser,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.stockImportsService.create(dto, userId, idempotencyKey);
+    return this.stockImportsService.create(dto, user, idempotencyKey);
   }
 }

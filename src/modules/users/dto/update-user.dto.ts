@@ -1,6 +1,8 @@
 /**
  * DTO cập nhật tài khoản: mọi trường đều tuỳ chọn.
  *
+ * Ràng buộc `locationId` theo vai trò do service kiểm tra (`resolveLocation`):
+ * WAREHOUSE_MANAGER đổi role sang (hoặc đang là) QL kho mà thiếu kho → 400.
  * Khi đổi mật khẩu, service sẽ xoá hash refresh token cũ để buộc đăng nhập lại.
  */
 

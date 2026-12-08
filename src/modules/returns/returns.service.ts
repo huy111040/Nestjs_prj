@@ -1,6 +1,8 @@
 /**
  * Nghiệp vụ trả hàng: tạo phiếu chưa đổi tồn kho, duyệt thì trừ tồn cửa hàng, kho
- * xác nhận đã nhận thì cộng tồn kho trung tâm theo số thực nhận; sinh mã PT + ngày.
+ * xác nhận đã nhận thì cộng tồn kho theo số thực nhận; sinh mã PT + ngày.
+ * Multi-warehouse: mỗi phiếu trả truy vết phiếu xuất gốc — kho nhận hàng trả là
+ * kho của phiếu xuất đó (delivery.warehouseId), không phải "kho đầu tiên".
  */
 
 import {
@@ -14,12 +16,18 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
 import { createIdempotently } from '../../common/idempotency/idempotency.service';
+import { DeliveryStatus } from '../../common/enums/delivery-status.enum';
 import { LocationType } from '../../common/enums/location-type.enum';
 import { ReturnStatus } from '../../common/enums/return-status.enum';
 import { Role } from '../../common/enums/role.enum';
 import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
+import {
+  assertWarehouseAccess,
+  buildWarehouseScope,
+} from '../../common/warehouse/warehouse-scope';
 import { AuthUser } from '../../decorators/current-user.decorator';
+import { Delivery } from '../../entities/delivery.entity';
 import { Location } from '../../entities/location.entity';
 import { ProductUnit } from '../../entities/product-unit.entity';
 import { Product } from '../../entities/product.entity';
@@ -45,6 +53,8 @@ export class ReturnsService {
     private readonly productUnitRepository: Repository<ProductUnit>,
     @InjectRepository(Location)
     private readonly locationRepository: Repository<Location>,
+    @InjectRepository(Delivery)
+    private readonly deliveryRepository: Repository<Delivery>,
     private readonly inventoriesService: InventoriesService,
     private readonly dataSource: DataSource,
     @Optional() private readonly eventsService?: EventsService,
@@ -58,6 +68,7 @@ export class ReturnsService {
       .createQueryBuilder('stockReturn')
       .leftJoinAndSelect('stockReturn.store', 'store')
       .leftJoinAndSelect('stockReturn.warehouse', 'warehouse')
+      .leftJoinAndSelect('stockReturn.delivery', 'delivery')
       .leftJoinAndSelect('stockReturn.items', 'item')
       .leftJoinAndSelect('item.product', 'product')
       .leftJoinAndSelect('product.baseUnit', 'baseUnit')
@@ -73,10 +84,23 @@ export class ReturnsService {
       qb.andWhere('stockReturn.storeId = :storeId', {
         storeId: user.locationId,
       });
-    } else if (query.storeId) {
-      qb.andWhere('stockReturn.storeId = :storeId', {
-        storeId: query.storeId,
-      });
+    } else {
+      if (query.storeId) {
+        qb.andWhere('stockReturn.storeId = :storeId', {
+          storeId: query.storeId,
+        });
+      }
+      // Multi-warehouse: QL kho bị ép về kho mình quản lý (bỏ qua warehouseId
+      // khác từ client); ADMIN/role khác lọc theo query.warehouseId nếu có.
+      const scopeWarehouseId =
+        user.role === Role.WAREHOUSE_MANAGER
+          ? buildWarehouseScope(user)
+          : query.warehouseId;
+      if (scopeWarehouseId) {
+        qb.andWhere('stockReturn.warehouseId = :warehouseId', {
+          warehouseId: scopeWarehouseId,
+        });
+      }
     }
 
     if (query.status) {
@@ -121,6 +145,7 @@ export class ReturnsService {
       relations: {
         store: true,
         warehouse: true,
+        delivery: true,
         items: {
           product: { baseUnit: true, category: true },
           unit: true,
@@ -136,9 +161,9 @@ export class ReturnsService {
   }
 
   /**
-   * Tạo phiếu trả hàng thuộc cửa hàng đang đăng nhập.
+   * Tạo phiếu trả hàng thuộc cửa hàng đang đăng nhập, truy vết theo phiếu xuất gốc.
    * Tạo phiếu ở trạng thái PENDING chỉ ghi nhận yêu cầu; tồn kho cửa hàng và kho
-   * trung tâm chỉ thay đổi sau khi kho duyệt và xác nhận đã nhận hàng thực tế.
+   * nhận hàng trả chỉ thay đổi sau khi kho duyệt và xác nhận đã nhận hàng thực tế.
    */
   async create(dto: CreateReturnDto, user: AuthUser, idempotencyKey?: string) {
     if (!user.locationId) {
@@ -152,12 +177,37 @@ export class ReturnsService {
       throw new BadRequestException('Cửa hàng không hợp lệ');
     }
 
-    const warehouse = await this.locationRepository.findOne({
-      where: { type: LocationType.WAREHOUSE, isActive: true },
-      order: { id: 'ASC' },
+    // Multi-warehouse: phiếu trả phải gắn với phiếu xuất gốc; kho nhận hàng trả
+    // là kho của phiếu xuất đó (không còn "kho đầu tiên đang hoạt động").
+    const delivery = await this.deliveryRepository.findOne({
+      where: { id: dto.deliveryId },
+      relations: { warehouse: true },
     });
-    if (!warehouse) {
-      throw new BadRequestException('Chưa có kho trung tâm đang hoạt động');
+    if (!delivery) {
+      throw new NotFoundException('Không tìm thấy phiếu xuất gốc');
+    }
+    if (delivery.storeId !== user.locationId) {
+      throw new ForbiddenException(
+        'Chỉ được trả hàng theo phiếu xuất của cửa hàng mình',
+      );
+    }
+    if (
+      delivery.status !== DeliveryStatus.RECEIVED &&
+      delivery.status !== DeliveryStatus.PARTIALLY_RECEIVED
+    ) {
+      throw new BadRequestException(
+        'Chỉ trả được hàng theo phiếu xuất đã nhận (đủ hoặc thiếu)',
+      );
+    }
+    const warehouse = delivery.warehouse;
+    if (
+      !warehouse ||
+      warehouse.type !== LocationType.WAREHOUSE ||
+      !warehouse.isActive
+    ) {
+      throw new BadRequestException(
+        'Kho của phiếu xuất gốc không còn hoạt động',
+      );
     }
 
     const preparedItems = await this.prepareItems(dto);
@@ -173,6 +223,7 @@ export class ReturnsService {
         code,
         storeId: store.id,
         warehouseId: warehouse.id,
+        deliveryId: delivery.id,
         status: ReturnStatus.PENDING,
         reason: dto.reason,
         note: dto.note,
@@ -194,6 +245,7 @@ export class ReturnsService {
         code: stockReturn.code,
         storeId: stockReturn.storeId,
         storeName: stockReturn.store?.name ?? null,
+        warehouseId: stockReturn.warehouseId,
         actorId: user.id,
       });
     }
@@ -207,6 +259,8 @@ export class ReturnsService {
       if (stockReturn.status !== ReturnStatus.PENDING) {
         throw new BadRequestException('Chỉ duyệt được phiếu đang chờ duyệt');
       }
+      // Multi-warehouse: QL kho chỉ duyệt được phiếu trả về kho mình.
+      assertWarehouseAccess(user, stockReturn.warehouseId);
       const items = await this.findReturnItems(manager, id);
       for (const item of items) {
         await this.inventoriesService.adjustStock(manager, {
@@ -236,6 +290,7 @@ export class ReturnsService {
       code: stockReturn.code,
       storeId: stockReturn.storeId,
       storeName: stockReturn.store?.name ?? null,
+      warehouseId: stockReturn.warehouseId,
       actorId: user.id,
     });
     return stockReturn;
@@ -247,6 +302,8 @@ export class ReturnsService {
       if (stockReturn.status !== ReturnStatus.PENDING) {
         throw new BadRequestException('Chỉ từ chối được phiếu đang chờ duyệt');
       }
+      // Multi-warehouse: QL kho chỉ từ chối phiếu trả về kho mình.
+      assertWarehouseAccess(user, stockReturn.warehouseId);
       await manager.update(StockReturn, id, {
         status: ReturnStatus.REJECTED,
         rejectReason: dto.reason,
@@ -263,6 +320,7 @@ export class ReturnsService {
       code: stockReturn.code,
       storeId: stockReturn.storeId,
       storeName: stockReturn.store?.name ?? null,
+      warehouseId: stockReturn.warehouseId,
       actorId: user.id,
     });
     return stockReturn;
@@ -276,6 +334,8 @@ export class ReturnsService {
           'Chỉ xác nhận nhận hàng cho phiếu đã được duyệt',
         );
       }
+      // Multi-warehouse: chỉ kho của phiếu được xác nhận nhận hàng trả.
+      assertWarehouseAccess(user, stockReturn.warehouseId);
 
       const items = await this.findReturnItems(manager, id);
       const confirmations = new Map((dto.items ?? []).map((item) => [item.itemId, item]));
@@ -335,6 +395,7 @@ export class ReturnsService {
       code: stockReturn.code,
       storeId: stockReturn.storeId,
       storeName: stockReturn.store?.name ?? null,
+      warehouseId: stockReturn.warehouseId,
       actorId: user.id,
     });
     return stockReturn;
@@ -374,6 +435,7 @@ export class ReturnsService {
       code: stockReturn.code,
       storeId: stockReturn.storeId,
       storeName: stockReturn.store?.name ?? null,
+      warehouseId: stockReturn.warehouseId,
       actorId: user.id,
     });
     return stockReturn;
@@ -444,6 +506,8 @@ export class ReturnsService {
         'Bạn chỉ được xem phiếu trả của cửa hàng mình',
       );
     }
+    // Multi-warehouse: QL kho chỉ xem được phiếu trả về kho mình quản lý.
+    assertWarehouseAccess(user, stockReturn.warehouseId);
   }
 
 }

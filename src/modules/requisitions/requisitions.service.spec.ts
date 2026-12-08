@@ -8,6 +8,7 @@ import { ProductUnit } from '../../entities/product-unit.entity';
 import { Product } from '../../entities/product.entity';
 import { RequisitionItem } from '../../entities/requisition-item.entity';
 import { Requisition } from '../../entities/requisition.entity';
+import { WarehouseRulesService } from '../warehouse-rules/warehouse-rules.service';
 import { RequisitionsService } from './requisitions.service';
 
 describe('RequisitionsService.approve', () => {
@@ -16,6 +17,9 @@ describe('RequisitionsService.approve', () => {
       findOne: jest.fn().mockResolvedValue({
         id: 1,
         status: RequisitionStatus.PENDING,
+        // Multi-warehouse: đề nghị thuộc kho của người duyệt để vượt qua
+        // assertWarehouseAccess trước khi tới bước kiểm tổng lượng duyệt.
+        warehouseId: 7,
       }),
       findBy: jest.fn().mockResolvedValue([
         { id: 11, productId: 1, unitId: 1, quantity: 4 },
@@ -37,8 +41,13 @@ describe('RequisitionsService.approve', () => {
       {} as Repository<ProductUnit>,
       {} as Repository<Location>,
       dataSource as unknown as DataSource,
+      {} as WarehouseRulesService,
     );
-    const user = { id: 2, role: Role.WAREHOUSE_MANAGER } as AuthUser;
+    const user = {
+      id: 2,
+      role: Role.WAREHOUSE_MANAGER,
+      locationId: 7,
+    } as AuthUser;
 
     await expect(service.approve(1, {
       items: [

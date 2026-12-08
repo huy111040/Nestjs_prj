@@ -82,7 +82,14 @@
             </div>
             <div class="modal-body">
               <div class="row g-3 mb-3">
-                <div class="col-md-4">
+                <div class="col-md-5">
+                  <label class="form-label" for="return-delivery">Phiếu xuất gốc *</label>
+                  <select class="form-select" id="return-delivery" name="deliveryId" required>
+                    <option value="">Đang tải phiếu xuất…</option>
+                  </select>
+                  <div class="form-text">Kho nhận hàng trả được xác định theo kho của phiếu xuất này.</div>
+                </div>
+                <div class="col-md-3">
                   <label class="form-label" for="return-reason">Lý do *</label>
                   <select class="form-select" id="return-reason" name="reason" required>
                     <option value="DAMAGED">Hư hỏng</option>
@@ -92,7 +99,7 @@
                     <option value="OTHER">Khác</option>
                   </select>
                 </div>
-                <div class="col-md-8">
+                <div class="col-md-4">
                   <label class="form-label" for="return-note">Ghi chú</label>
                   <input class="form-control" id="return-note" name="note" maxlength="255" />
                 </div>

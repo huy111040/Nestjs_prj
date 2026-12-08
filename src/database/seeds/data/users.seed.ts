@@ -1,6 +1,7 @@
 /**
- * Dữ liệu mẫu cho bảng users: 8 tài khoản thuộc 4 vai trò, mật khẩu gốc được
- * băm bằng bcrypt khi nạp; tài khoản cửa hàng được gắn mã cửa hàng tương ứng.
+ * Dữ liệu mẫu cho bảng users: 9 tài khoản thuộc 4 vai trò, mật khẩu gốc được
+ * băm bằng bcrypt khi nạp; tài khoản cửa hàng được gắn mã cửa hàng tương ứng,
+ * tài khoản quản lý kho được gắn mã kho (KHO_TT hoặc KHO_2).
  */
 
 import { Role } from '../../../common/enums/role.enum';
@@ -26,6 +27,13 @@ export const userSeeds: UserSeed[] = [
     fullName: 'Quản lý kho trung tâm',
     role: Role.WAREHOUSE_MANAGER,
     locationCode: 'KHO_TT',
+  },
+  {
+    username: 'kho2',
+    password: 'Kho2@123',
+    fullName: 'Quản lý kho phụ',
+    role: Role.WAREHOUSE_MANAGER,
+    locationCode: 'KHO_2',
   },
   {
     username: 'ch01',

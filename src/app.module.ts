@@ -39,6 +39,7 @@ import { SalesModule } from './modules/sales/sales.module';
 import { StockImportsModule } from './modules/stock-imports/stock-imports.module';
 import { UnitsModule } from './modules/units/units.module';
 import { UsersModule } from './modules/users/users.module';
+import { WarehouseRulesModule } from './modules/warehouse-rules/warehouse-rules.module';
 
 @Module({
   imports: [
@@ -92,6 +93,7 @@ import { UsersModule } from './modules/users/users.module';
     ReturnsModule,
     SalesModule,
     DashboardModule,
+    WarehouseRulesModule,
     EventsModule,
     HealthModule,
   ],

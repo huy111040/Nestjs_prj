@@ -3,7 +3,7 @@
  * hoặc từ chối, và tạo phiếu xuất kho từ đề nghị đã duyệt.
  */
 
-import { requireAuth, isStore } from '../auth.js';
+import { requireAuth, isAdmin, isStore } from '../auth.js';
 import { mountLayout } from '../layout.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
@@ -27,7 +27,10 @@ try {
   profile = await requireAuth(['ADMIN', 'WAREHOUSE_MANAGER', 'STORE_MANAGER']);
   mountLayout(profile, { title: 'Đề nghị cấp hàng', breadcrumb: 'Nghiệp vụ / Đề nghị cấp hàng' });
   restoreQueryFilters(urlFilters);
-  if (isStore(profile)) document.getElementById('requisition-create').classList.remove('d-none');
+  if (isStore(profile) || isAdmin(profile)) {
+    document.getElementById('requisition-create').classList.remove('d-none');
+  }
+  if (isAdmin(profile)) await loadAdminScopeOptions();
   await loadProducts();
   await loadRequisitions();
   bindFilters();
@@ -212,9 +215,12 @@ async function openApprovalModal(event) {
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    const locations = await api.get('/locations', { limit: 100, type: 'WAREHOUSE', isActive: true });
-    const warehouse = (locations.items || []).sort((left, right) => left.id - right.id)[0];
-    if (!warehouse) throw new Error('Không tìm thấy kho đang hoạt động để kiểm tra tồn khả dụng.');
+    // Multi-warehouse: kho kiểm tra tồn là kho phục vụ của đề nghị
+    // (activeDetail.warehouse) thay vì "kho đầu tiên" như trước.
+    const warehouse = activeDetail.warehouse;
+    if (!warehouse?.id) {
+      throw new Error('Đề nghị chưa được gán kho phục vụ nên không thể kiểm tra tồn.');
+    }
 
     const items = await Promise.all((activeDetail.items || []).map(async (item) => {
       const productId = Number(item.product?.id ?? item.productId);
@@ -293,6 +299,21 @@ async function updateRequisition(event, action) {
   }
 }
 
+/** ADMIN lập đề nghị thay cửa hàng: nạp danh sách cửa hàng & kho đang hoạt động. */
+async function loadAdminScopeOptions() {
+  document.getElementById('requisition-admin-scope').classList.remove('d-none');
+  const [stores, warehouses] = await Promise.all([
+    api.get('/locations', { type: 'STORE', isActive: 'true', limit: 100 }),
+    api.get('/locations', { type: 'WAREHOUSE', isActive: 'true', limit: 100 }),
+  ]);
+  document.getElementById('requisition-store').innerHTML =
+    '<option value="">Chọn cửa hàng</option>' +
+    (stores.items || []).map((item) => `<option value="${item.id}">${escapeHtml(item.code)} — ${escapeHtml(item.name)}</option>`).join('');
+  document.getElementById('requisition-warehouse').innerHTML =
+    '<option value="">Theo quy tắc phục vụ</option>' +
+    (warehouses.items || []).map((item) => `<option value="${item.id}">${escapeHtml(item.code)} — ${escapeHtml(item.name)}</option>`).join('');
+}
+
 function bindForm() {
   document.getElementById('requisition-create')?.addEventListener('click', () => {
     document.getElementById('requisition-form').reset();
@@ -306,9 +327,12 @@ function bindForm() {
     const form = event.currentTarget;
     const items = [...document.querySelectorAll('[data-requisition-item]')].map((row) => ({ productId: Number(row.querySelector('[name="productId"]').value), unitId: Number(row.querySelector('[name="unitId"]').value), quantity: Number(row.querySelector('[name="quantity"]').value) }));
     if (!items.length || items.some((item) => !item.productId || !item.unitId || !Number.isFinite(item.quantity) || item.quantity <= 0)) { toast('Vui lòng nhập đủ dòng sản phẩm và số lượng', 'warning'); return; }
+    const storeId = isAdmin(profile) ? Number(document.getElementById('requisition-store').value) : undefined;
+    if (isAdmin(profile) && !storeId) { toast('Vui lòng chọn cửa hàng lập đề nghị', 'warning'); return; }
+    const warehouseId = isAdmin(profile) ? Number(document.getElementById('requisition-warehouse').value) || undefined : undefined;
     const unlock = lockSubmitForm(form);
     if (!unlock) return;
-    try { const created = await api.post('/requisitions', { note: form.elements.note.value.trim() || undefined, items }); toast('Đã tạo đề nghị cấp hàng', 'success'); page = 1; closeModal('requisition-modal'); await loadRequisitions(created?.id); } catch (error) { toast(error.message, 'error'); } finally { unlock(); }
+    try { const created = await api.post('/requisitions', { note: form.elements.note.value.trim() || undefined, items, storeId, warehouseId }); toast('Đã tạo đề nghị cấp hàng', 'success'); page = 1; closeModal('requisition-modal'); await loadRequisitions(created?.id); } catch (error) { toast(error.message, 'error'); } finally { unlock(); }
   });
 }
 

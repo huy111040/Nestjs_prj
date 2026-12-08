@@ -52,7 +52,7 @@ Một nguyên tắc được áp dụng xuyên suốt: **chỉ nêu khoảng tr�
 | Enum nghiệp vụ | 8 | Role, LocationType, 4 trạng thái chứng từ, ReturnReason, InventoryTransactionType |
 | Trang giao diện | 11 | HTML + ES Module, không có bước build |
 | Vai trò người dùng | 4 | ADMIN, WAREHOUSE_MANAGER, STORE_MANAGER, STORE_STAFF |
-| Địa điểm | 1 kho + 3 cửa hàng | bảng `locations`, phân biệt bằng cột `type` |
+| Địa điểm | 2 kho + 3 cửa hàng | bảng `locations`, phân biệt bằng cột `type`; chi tiết xem `docs/tong-hop-chuc-nang.md` |
 | File kiểm thử hiện có | **2** | chỉ cho hai hàm tiện ích, **0 test cho 13 service** |
 
 ### 1.4. Quy ước mã trong tài liệu
@@ -147,7 +147,7 @@ Vì vậy nhóm T được đặt **trước** nhóm A trong lộ trình. Dướ
 | T7 | Phiếu nhập kho **không có trạng thái, không duyệt, không đảo** | Cao | 2 ngày |
 | T8 | Lỗi cơ sở dữ liệu trả nguyên văn câu SQL ra client | Trung bình | 0,5 ngày |
 | T9 | `saleDate` do client tự đặt, không giới hạn | Trung bình | 0,5 ngày |
-| T10 | Hệ thống chỉ đúng khi có **đúng một kho** | Trung bình | 2,5 ngày |
+| T10 | Hệ thống chỉ đúng khi có **đúng một kho** (✅ đã xử lý — xem §3.12) | Trung bình | 2,5 ngày |
 | | **Tổng** | | **14 ngày** |
 
 ### 3.3. T1 — Luồng trả hàng làm mất tồn kho
@@ -523,6 +523,8 @@ Một điểm liên quan: `todayString()` dùng `new Date().toLocaleDateString('
 **Công sức:** 0,5 ngày.
 
 ### 3.12. T10 — Hệ thống chỉ đúng khi có đúng một kho
+
+> **✅ ĐÃ TRIỂN KHAI (theo `docs/ke-hoach-trien-khai-da-kho.md`, phương án B).** Hệ thống nay hỗ trợ 2 kho (`KHO_TT`, `KHO_2`): helper `buildWarehouseScope` scope mọi danh sách/thao tác theo kho của người dùng; `warehouseId` phiếu xuất lấy từ đề nghị nguồn, phiếu trả lấy từ phiếu xuất gốc; quản lý kho bắt buộc có `locationId`; không còn mẫu "chọn kho active đầu tiên". Xem migration `1796726700000-MultiWarehouse.ts`. Nội dung dưới đây giữ nguyên làm ghi nhận hiện trạng TRƯỚC khi sửa.
 
 **Hiện trạng.** Cả luồng xuất kho và trả hàng đều chọn kho bằng cách **lấy kho đầu tiên đang hoạt động** (`deliveries.service.ts:170-176`, `returns.service.ts:150-156`):
 

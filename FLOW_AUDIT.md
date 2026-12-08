@@ -203,7 +203,7 @@ Trên database thử nghiệm, đề nghị DN20261129008 chuyển thành FULFIL
 
 **To-Be:** dùng modal có mã phiếu, trạng thái hiện tại, textarea bắt buộc, giới hạn ký tự và lỗi inline. Giữ lại lý do khi API trả lỗi.
 
-### P2-09 — Phân công nhiều kho chưa được áp dụng nhất quán
+### P2-09 — Phân công nhiều kho chưa được áp dụng nhất quán — ĐÃ XỬ LÝ (multi-warehouse)
 
 **Bằng chứng:** UsersService cho phép gán locationId cho WAREHOUSE_MANAGER, nhưng stock-imports.service.ts:94-105 chỉ kiểm tra location là warehouse; deliveries.service.ts:170-178 chọn kho active đầu tiên.
 
@@ -211,13 +211,17 @@ Trên database thử nghiệm, đề nghị DN20261129008 chuyển thành FULFIL
 
 **To-Be:** hoặc giới hạn rõ hệ thống chỉ có một kho trung tâm, hoặc bắt buộc scope mọi thao tác theo user.locationId.
 
-### P2-10 — Khởi động có thể tự thay đổi schema
+**Đã xử lý:** theo `docs/ke-hoach-trien-khai-da-kho.md` (phương án B). Hệ thống nay có 2 kho (`KHO_TT`, `KHO_2`); helper `buildWarehouseScope(user, requestedWarehouseId?)` scope mọi danh sách theo kho của người dùng; `warehouseId` chứng từ lấy từ đề nghị nguồn / phiếu xuất gốc, không còn mẫu "chọn kho active đầu tiên"; quản lý kho bắt buộc có `locationId`; cửa hàng không được tự ý chỉ định kho ngoài kho được gán. Chi tiết trong `docs/tong-hop-chuc-nang.md` §5 và migration `1796726700000-MultiWarehouse.ts`.
+
+### P2-10 — Khởi động có thể tự thay đổi schema — ĐÃ XỬ LÝ
 
 **Bằng chứng:** src/app.module.ts:59 và src/database/data-source.ts bật synchronize: true.
 
 **Ảnh hưởng:** cấu hình này phù hợp môi trường phát triển nhưng có thể tự đổi schema khi chạy production.
 
 **To-Be:** chuyển production sang migration có kiểm soát trước khi phát hành thật, như roadmap README.md đã ghi.
+
+**Đã xử lý:** `synchronize: false` đã được bật trong cả `src/app.module.ts` và `src/database/data-source.ts`. Schema nay quản lý bằng migration TypeORM có kiểm soát (hiện có `1796651303038-Baseline.ts` và `1796726700000-MultiWarehouse.ts`), chạy qua `npm run migration:run`.
 
 ### P2-11 — Hoàn tất action đóng chi tiết và mất vị trí làm việc
 

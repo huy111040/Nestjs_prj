@@ -27,9 +27,13 @@
           <div class="erp-page-header__actions erp-dashboard-actions">
             <label class="visually-hidden" for="dashboard-month">Chọn tháng thống kê</label>
             <input class="form-control" id="dashboard-month" type="month" />
+            <label class="visually-hidden" for="dashboard-warehouse">Lọc theo kho</label>
+            <select class="form-select" id="dashboard-warehouse" hidden>
+              <option value="">Tất cả kho</option>
+            </select>
             <label class="visually-hidden" for="dashboard-store">Lọc theo cửa hàng</label>
             <select class="form-select" id="dashboard-store" hidden>
-              <option value="">Tất cả cửa hàng (gộp kho TT)</option>
+              <option value="">Tất cả cửa hàng</option>
             </select>
             <button class="btn btn-primary" id="btn-export-word" type="button">
               <span data-erp-icon="download"></span>Xuất báo cáo Word

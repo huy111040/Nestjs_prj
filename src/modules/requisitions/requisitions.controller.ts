@@ -47,7 +47,9 @@ export class RequisitionsController {
   }
 
   @Post()
-  @Roles(Role.STORE_MANAGER)
+  // ADMIN được lập thay cửa hàng (bắt buộc gửi storeId) và override kho;
+  // cửa hàng vẫn chỉ lập được cho chính mình.
+  @Roles(Role.STORE_MANAGER, Role.ADMIN)
   create(
     @Body() dto: CreateRequisitionDto,
     @CurrentUser() user: AuthUser,

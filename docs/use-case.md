@@ -98,7 +98,7 @@ flowchart LR
 | UC03 | Quản lý nhóm hàng | Admin | CRUD nhóm hàng |
 | UC04 | Quản lý đơn vị tính | Admin | CRUD ĐVT (Lon, Lốc, Thùng, Kg…) |
 | UC05 | Quản lý sản phẩm & giá theo ĐVT | Admin | CRUD SKU, cấu hình quy đổi + giá bán từng ĐVT |
-| UC06 | Quản lý kho / cửa hàng | Admin | CRUD 1 kho trung tâm và các cửa hàng |
+| UC06 | Quản lý kho / cửa hàng | Admin | CRUD các kho và cửa hàng (multi-warehouse) |
 | UC07 | Nhập kho thủ công | Admin, QL kho | Tạo phiếu nhập, cộng tồn kho ngay |
 | UC08 | Xem tồn kho | Cả 3 | Xem tồn theo kho/cửa hàng (QLCH chỉ xem CH mình) |
 | UC09 | Xem lịch sử giao dịch | Cả 3 (QLCH chỉ xem CH mình) | Thẻ kho: nhập/xuất/trả/bán của từng SKU |

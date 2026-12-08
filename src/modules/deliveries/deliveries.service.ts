@@ -17,11 +17,15 @@ import { DataSource, EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { DeliveryStatus } from '../../common/enums/delivery-status.enum';
 import { createIdempotently } from '../../common/idempotency/idempotency.service';
 import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
-import { LocationType } from '../../common/enums/location-type.enum';
 import { RequisitionStatus } from '../../common/enums/requisition-status.enum';
 import { Role } from '../../common/enums/role.enum';
 import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
+import {
+  assertWarehouseAccess,
+  buildWarehouseScope,
+  resolveWarehouseForWrite,
+} from '../../common/warehouse/warehouse-scope';
 import { AuthUser } from '../../decorators/current-user.decorator';
 import { DeliveryItem } from '../../entities/delivery-item.entity';
 import { Delivery } from '../../entities/delivery.entity';
@@ -143,9 +147,15 @@ export class DeliveriesService implements OnModuleInit {
       qb.andWhere('delivery.storeId = :storeId', { storeId: query.storeId });
     }
 
-    if (query.warehouseId) {
+    // Multi-warehouse: QL kho bị ép về kho mình quản lý (bỏ qua warehouseId
+    // khác từ client); ADMIN/role khác lọc theo query.warehouseId nếu có.
+    const scopeWarehouseId =
+      user.role === Role.WAREHOUSE_MANAGER
+        ? buildWarehouseScope(user)
+        : query.warehouseId;
+    if (scopeWarehouseId) {
       qb.andWhere('delivery.warehouseId = :warehouseId', {
-        warehouseId: query.warehouseId,
+        warehouseId: scopeWarehouseId,
       });
     }
     if (query.requisitionId) {
@@ -249,13 +259,20 @@ export class DeliveriesService implements OnModuleInit {
         throw new BadRequestException('Đề nghị này đã có phiếu xuất kho');
       }
 
-      const warehouse = await manager.findOne(Location, {
-        where: { type: LocationType.WAREHOUSE, isActive: true },
-        order: { id: 'ASC' },
-      });
-      if (!warehouse) {
-        throw new BadRequestException('Chưa có kho trung tâm đang hoạt động');
-      }
+      // Multi-warehouse: kho xuất được suy theo phân quyền (không còn "kho đầu
+      // tiên"), nhưng nguồn authority là kho phục vụ gắn trên đề nghị — kế thừa
+      // từ store lúc tạo đề nghị, không cho chỉ định khác.
+      const warehouse = await resolveWarehouseForWrite(
+        manager,
+        user,
+        undefined,
+        requisition.storeId,
+      );
+      // Multi-warehouse: kho ghi vào phiếu là kho đã có trên đề nghị (fallback
+      // cho bản ghi legacy null). Phải chặn QL kho của kho khác Ở ĐÂY — bên
+      // trong transaction — vì findOne() ở cuối hàm chỉ chạy sau khi commit.
+      const deliveryWarehouseId = requisition.warehouseId ?? warehouse.id;
+      assertWarehouseAccess(user, deliveryWarehouseId);
 
       const items = await manager.findBy(RequisitionItem, { requisitionId: requisition.id });
       const preparedItems = items
@@ -278,7 +295,9 @@ export class DeliveriesService implements OnModuleInit {
       const entity = manager.create(Delivery, {
         code,
         requisitionId: requisition.id,
-        warehouseId: warehouse.id,
+        // Ưu tiên kho trên đề nghị; deliveryWarehouseId đã được kiểm tra quyền
+        // và tính active của kho suy ra theo role.
+        warehouseId: deliveryWarehouseId,
         storeId: requisition.storeId,
         status: DeliveryStatus.PENDING,
         note: dto.note,
@@ -318,6 +337,8 @@ export class DeliveriesService implements OnModuleInit {
       if (delivery.status !== DeliveryStatus.PENDING) {
         throw new BadRequestException('Chỉ duyệt được phiếu đang chờ duyệt');
       }
+      // Multi-warehouse: QL kho chỉ duyệt được phiếu xuất của kho mình.
+      assertWarehouseAccess(user, delivery.warehouseId);
 
       const items = await this.findDeliveryItems(manager, id);
       for (const item of items) {
@@ -384,6 +405,8 @@ export class DeliveriesService implements OnModuleInit {
           'Chỉ quản lý cửa hàng được xác nhận nhận hàng',
         );
       }
+      // Multi-warehouse: chặn ngang kho phòng trường hợp phân quyền thay đổi.
+      assertWarehouseAccess(user, delivery.warehouseId);
 
       const confirmations = new Map(
         (dto.items ?? []).map((item) => [item.itemId, item]),
@@ -466,6 +489,8 @@ export class DeliveriesService implements OnModuleInit {
           'Chỉ tạo phiếu bổ sung từ phiếu xuất chính đã được cửa hàng xác nhận',
         );
       }
+      // Multi-warehouse: chỉ QL kho của phiếu (hoặc ADMIN) được tạo bổ sung.
+      assertWarehouseAccess(user, delivery.warehouseId);
       const deliveries = await manager.find(Delivery, {
         where: { requisitionId: requisition.id },
         relations: { items: true },
@@ -523,6 +548,9 @@ export class DeliveriesService implements OnModuleInit {
       if (delivery.status !== DeliveryStatus.PENDING) {
         throw new BadRequestException('Chỉ huỷ được phiếu đang chờ duyệt');
       }
+      // Multi-warehouse: QL kho chỉ huỷ được phiếu xuất của kho mình — kiểm
+      // tra trong transaction để không có thay đổi nào rơi ngoài lỗi 403.
+      assertWarehouseAccess(user, delivery.warehouseId);
 
       const hasStockTransaction = await manager.existsBy(InventoryTransaction, {
         refType: 'DELIVERY',
@@ -563,6 +591,8 @@ export class DeliveriesService implements OnModuleInit {
         'Bạn chỉ được xem phiếu xuất của cửa hàng mình',
       );
     }
+    // Multi-warehouse: QL kho chỉ xem được phiếu xuất của kho mình quản lý.
+    assertWarehouseAccess(user, delivery.warehouseId);
   }
 
   private async lockRequisition(manager: EntityManager, id: number) {

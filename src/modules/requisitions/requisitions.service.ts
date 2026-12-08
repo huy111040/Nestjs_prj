@@ -22,12 +22,17 @@ import { RequisitionStatus } from '../../common/enums/requisition-status.enum';
 import { Role } from '../../common/enums/role.enum';
 import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
+import {
+  assertWarehouseAccess,
+  buildWarehouseScope,
+} from '../../common/warehouse/warehouse-scope';
 import { AuthUser } from '../../decorators/current-user.decorator';
 import { Location } from '../../entities/location.entity';
 import { ProductUnit } from '../../entities/product-unit.entity';
 import { Product } from '../../entities/product.entity';
 import { RequisitionItem } from '../../entities/requisition-item.entity';
 import { Requisition } from '../../entities/requisition.entity';
+import { WarehouseRulesService } from '../warehouse-rules/warehouse-rules.service';
 import { ApproveRequisitionDto } from './dto/approve-requisition.dto';
 import { CreateRequisitionDto } from './dto/create-requisition.dto';
 import { QueryRequisitionsDto } from './dto/query-requisitions.dto';
@@ -48,6 +53,7 @@ export class RequisitionsService {
     @InjectRepository(Location)
     private readonly locationRepository: Repository<Location>,
     private readonly dataSource: DataSource,
+    private readonly warehouseRulesService: WarehouseRulesService,
     @Optional() private readonly eventsService?: EventsService,
   ) {}
 
@@ -58,6 +64,7 @@ export class RequisitionsService {
     const qb = this.requisitionRepository
       .createQueryBuilder('requisition')
       .leftJoinAndSelect('requisition.store', 'store')
+      .leftJoinAndSelect('requisition.warehouse', 'warehouse')
       .leftJoinAndSelect('requisition.items', 'item')
       .leftJoinAndSelect('item.product', 'product')
       .leftJoinAndSelect('product.baseUnit', 'baseUnit')
@@ -77,6 +84,18 @@ export class RequisitionsService {
       qb.andWhere('requisition.storeId = :storeId', {
         storeId: query.storeId,
       });
+    }
+
+    // Multi-warehouse: QL kho chỉ thấy đề nghị của kho mình; ADMIN lọc được
+    // theo warehouseId. Role cửa hàng đã bị scope theo storeId ở trên nên
+    // không cần rang thêm theo kho.
+    if (user.role !== Role.STORE_MANAGER) {
+      const scopeWarehouseId = buildWarehouseScope(user, query.warehouseId);
+      if (scopeWarehouseId) {
+        qb.andWhere('requisition.warehouseId = :scopeWarehouseId', {
+          scopeWarehouseId,
+        });
+      }
     }
 
     if (query.status) {
@@ -114,6 +133,8 @@ export class RequisitionsService {
       where: { id },
       relations: {
         store: true,
+        // Kèm kho phục vụ để frontend hiển thị/ đối chiếu kho mà không cần gọi thêm.
+        warehouse: true,
         items: {
           product: { baseUnit: true, category: true },
           unit: true,
@@ -129,21 +150,37 @@ export class RequisitionsService {
   }
 
   /**
-   * Tạo đề nghị cấp hàng thuộc cửa hàng đang đăng nhập.
-   * Quản lý cửa hàng không thể tự chỉ định cửa hàng khác trong request; cửa hàng
-   * được lấy từ locationId của tài khoản để tránh tạo đề nghị sai phạm vi.
+   * Tạo đề nghị cấp hàng. Cửa hàng mặc định lấy từ locationId của tài khoản;
+   * chỉ ADMIN được chỉ định cửa hàng khác và/hoặc override kho xuất. Kho được
+   * snapshot vào đề nghị từ rule phục vụ đang hiệu lực (xem WarehouseRulesService).
    */
   async create(dto: CreateRequisitionDto, user: AuthUser, idempotencyKey?: string) {
-    if (!user.locationId) {
+    let storeId = user.locationId;
+    if (user.role === Role.ADMIN) {
+      if (!dto.storeId) {
+        throw new BadRequestException('ADMIN phải chọn cửa hàng khi lập đề nghị');
+      }
+      storeId = dto.storeId;
+    } else if (dto.storeId !== undefined && dto.storeId !== storeId) {
+      throw new ForbiddenException(
+        'Bạn chỉ được lập đề nghị cho cửa hàng của mình',
+      );
+    }
+    if (!storeId) {
       throw new BadRequestException('Tài khoản chưa được gán cửa hàng');
     }
 
     const store = await this.locationRepository.findOne({
-      where: { id: user.locationId },
+      where: { id: storeId },
     });
     if (!store || store.type !== LocationType.STORE) {
       throw new BadRequestException('Cửa hàng không hợp lệ');
     }
+    const warehouse = await this.warehouseRulesService.resolveForRequisition(
+      store.id,
+      user,
+      dto.warehouseId,
+    );
 
     const preparedItems = await this.prepareItems(dto);
     let createdNow = false;
@@ -157,6 +194,7 @@ export class RequisitionsService {
       const entity = manager.create(Requisition, {
         code,
         storeId: store.id,
+        warehouseId: warehouse.id,
         note: dto.note,
         createdBy: user.id,
         status: RequisitionStatus.PENDING,
@@ -194,6 +232,8 @@ export class RequisitionsService {
       if (requisition.status !== RequisitionStatus.PENDING) {
         throw new BadRequestException('Chỉ duyệt được đề nghị đang chờ duyệt');
       }
+      // Multi-warehouse: QL kho chỉ duyệt được đề nghị của kho mình quản lý.
+      assertWarehouseAccess(user, requisition.warehouseId);
 
       const overrides = new Map(
         (dto.items ?? []).map((item) => [item.itemId, item.approvedQuantity]),
@@ -256,6 +296,8 @@ export class RequisitionsService {
       if (requisition.status !== RequisitionStatus.PENDING) {
         throw new BadRequestException('Chỉ từ chối được đề nghị đang chờ duyệt');
       }
+      // Multi-warehouse: QL kho chỉ từ chối được đề nghị của kho mình quản lý.
+      assertWarehouseAccess(user, requisition.warehouseId);
       await manager.update(Requisition, id, {
         status: RequisitionStatus.REJECTED,
         rejectReason: dto.reason,

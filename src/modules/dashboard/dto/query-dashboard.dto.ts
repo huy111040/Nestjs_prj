@@ -1,5 +1,5 @@
 /**
- * Bộ lọc báo cáo: khoảng ngày và cửa hàng.
+ * Bộ lọc báo cáo: khoảng ngày, cửa hàng và kho (multi-warehouse).
  *
  * QueryRevenueTrendDto thêm cách gộp kỳ (ngày/tháng); QueryTopProductsDto thêm
  * thứ tự xếp hạng (doanh thu/số lượng) và số lượng bản ghi.
@@ -29,6 +29,12 @@ export class QueryDashboardDto {
   @Type(() => Number)
   @IsInt()
   storeId?: number;
+
+  /** Lọc theo kho: chỉ tính chứng từ/sales thuộc kho này (STEP 9, kế hoạch đa kho). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  warehouseId?: number;
 }
 
 export class QueryRevenueTrendDto extends QueryDashboardDto {
@@ -61,4 +67,9 @@ export class ExportDashboardWordDto {
   @Type(() => Number)
   @IsInt()
   storeId?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  warehouseId?: number;
 }

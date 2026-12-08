@@ -109,6 +109,7 @@ async function showDetail(id, { open = true } = {}) {
         <div><strong>${escapeHtml(activeDetail.store?.name || '')}</strong><div class="text-secondary small">${escapeHtml(reasonLabels[activeDetail.reason] || activeDetail.reason)} · ${formatDateTime(activeDetail.createdAt)}</div></div>
         ${statusBadge(activeDetail.status)}
       </div>
+      <div class="alert alert-light border py-2 small">Phiếu xuất gốc: <code>${escapeHtml(activeDetail.delivery?.code || '—')}</code> · Kho nhận hàng trả: <strong>${escapeHtml(activeDetail.warehouse?.name || '—')}</strong></div>
       ${activeDetail.note ? `<div class="alert alert-light border">${escapeHtml(activeDetail.note)}</div>` : ''}
       ${activeDetail.rejectReason ? `<div class="alert alert-warning border"><strong>Lý do từ chối:</strong> ${escapeHtml(activeDetail.rejectReason)}</div>` : ''}
       <div class="erp-table-wrap">
@@ -233,16 +234,52 @@ async function updateReturn(event, action) {
 }
 
 function bindForm() {
-  document.getElementById('return-create')?.addEventListener('click', () => { document.getElementById('return-form').reset(); document.getElementById('return-item-rows').innerHTML = ''; addItemRow(); openModal('return-modal'); });
+  document.getElementById('return-create')?.addEventListener('click', async () => {
+    document.getElementById('return-form').reset();
+    document.getElementById('return-item-rows').innerHTML = '';
+    await loadReturnDeliveries();
+    addItemRow();
+    openModal('return-modal');
+  });
   document.getElementById('return-add-row')?.addEventListener('click', addItemRow);
   document.getElementById('return-form').addEventListener('submit', async (event) => {
     event.preventDefault(); const form = event.currentTarget;
+    const deliveryId = Number(form.elements.deliveryId.value);
+    if (!Number.isFinite(deliveryId) || deliveryId < 1) { toast('Vui lòng chọn phiếu xuất gốc', 'warning'); return; }
     const items = [...document.querySelectorAll('[data-return-item]')].map((row) => ({ productId: Number(row.querySelector('[name="productId"]').value), unitId: Number(row.querySelector('[name="unitId"]').value), quantity: Number(row.querySelector('[name="quantity"]').value) }));
     if (!items.length || items.some((item) => !item.productId || !item.unitId || !Number.isFinite(item.quantity) || item.quantity <= 0)) { toast('Vui lòng nhập đủ dòng sản phẩm và số lượng', 'warning'); return; }
     const unlock = lockSubmitForm(form);
     if (!unlock) return;
-    try { const created = await api.post('/returns', { reason: form.elements.reason.value, note: form.elements.note.value.trim() || undefined, items }); toast('Đã tạo phiếu trả hàng', 'success'); page = 1; closeModal('return-modal'); await loadReturns(created?.id); } catch (error) { toast(error.message, 'error'); } finally { unlock(); }
+    try { const created = await api.post('/returns', { deliveryId, reason: form.elements.reason.value, note: form.elements.note.value.trim() || undefined, items }); toast('Đã tạo phiếu trả hàng', 'success'); page = 1; closeModal('return-modal'); await loadReturns(created?.id); } catch (error) { toast(error.message, 'error'); } finally { unlock(); }
   });
+}
+
+/**
+ * Multi-warehouse: nạp danh sách phiếu xuất đã nhận (đủ/thiếu) của cửa hàng để
+ * chọn phiếu xuất gốc — kho nhận hàng trả sẽ là kho của phiếu xuất được chọn.
+ */
+async function loadReturnDeliveries() {
+  const select = document.getElementById('return-delivery');
+  select.innerHTML = '<option value="">Đang tải phiếu xuất…</option>';
+  try {
+    const params = { limit: 100 };
+    if (profile.locationId) params.storeId = profile.locationId;
+    const [received, partial] = await Promise.all([
+      api.get('/deliveries', { ...params, status: 'RECEIVED' }),
+      api.get('/deliveries', { ...params, status: 'PARTIALLY_RECEIVED' }),
+    ]);
+    const deliveries = [...(received.items || []), ...(partial.items || [])]
+      .sort((a, b) => Number(b.id) - Number(a.id));
+    if (!deliveries.length) {
+      select.innerHTML = '<option value="">Chưa có phiếu xuất đã nhận</option>';
+      toast('Cửa hàng chưa có phiếu xuất đã nhận để trả hàng', 'warning');
+      return;
+    }
+    select.innerHTML = `<option value="">Chọn phiếu xuất gốc</option>${deliveries.map((item) => `<option value="${item.id}">${escapeHtml(item.code)} — ${escapeHtml(item.warehouse?.name || '')} · ${formatDateTime(item.createdAt)}</option>`).join('')}`;
+  } catch (error) {
+    select.innerHTML = '<option value="">Không tải được phiếu xuất</option>';
+    toast(error.message, 'error');
+  }
 }
 
 function addItemRow() {

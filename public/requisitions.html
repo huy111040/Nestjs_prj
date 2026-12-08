@@ -89,6 +89,19 @@
                 <label class="form-label" for="requisition-note">Ghi chú</label>
                 <input class="form-control" id="requisition-note" name="note" maxlength="255" />
               </div>
+              <div class="mb-3 d-none" id="requisition-admin-scope">
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label" for="requisition-store">Cửa hàng lập đề nghị *</label>
+                    <select class="form-select" id="requisition-store"><option value="">Chọn cửa hàng</option></select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="requisition-warehouse">Kho xuất</label>
+                    <select class="form-select" id="requisition-warehouse"><option value="">Theo quy tắc phục vụ</option></select>
+                  </div>
+                </div>
+                <small class="text-muted">Để trống kho xuất để hệ thống dùng quy tắc phục vụ đang hiệu lực.</small>
+              </div>
               <div class="d-flex align-items-center mb-2">
                 <strong>Dòng sản phẩm</strong>
                 <button class="btn btn-outline-primary btn-sm ms-auto" id="requisition-add-row" type="button">

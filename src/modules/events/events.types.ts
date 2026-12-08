@@ -24,6 +24,8 @@ export interface DomainEvent {
   code: string;
   storeId?: number | null;
   storeName?: string | null;
+  /** Multi-warehouse: kho liên quan tới tài liệu (phục vụ lọc/log theo kho). */
+  warehouseId?: number | null;
   actorId: number;
   timestamp: string;
 }

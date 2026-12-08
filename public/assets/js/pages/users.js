@@ -1,6 +1,6 @@
 /**
- * Trang người dùng: danh sách tài khoản, form thêm/sửa và gán cửa hàng theo vai
- * trò (ẩn ô chọn địa điểm với ADMIN).
+ * Trang người dùng: danh sách tài khoản, form thêm/sửa và gán địa điểm theo vai
+ * trò (ẩn ô chọn với ADMIN, bắt buộc chọn kho với WAREHOUSE_MANAGER).
  */
 
 import { requireAuth } from '../auth.js';
@@ -166,7 +166,8 @@ function openUserForm(item) {
 }
 
 // Điều chỉnh danh sách địa điểm theo vai trò để tránh gán cửa hàng cho kho hoặc ngược lại.
-// Backend vẫn bắt buộc STORE_MANAGER và STORE_STAFF phải có cửa hàng và ADMIN không được gán địa điểm.
+// Backend vẫn bắt buộc STORE_MANAGER/STORE_STAFF phải có cửa hàng, WAREHOUSE_MANAGER
+// phải có kho (multi-warehouse) và ADMIN không được gán địa điểm.
 function syncLocationRole() {
   const role = document.getElementById('user-modal-role').value;
   const select = document.getElementById('user-location');
@@ -174,7 +175,8 @@ function syncLocationRole() {
 
   [...select.options].forEach((option) => {
     if (!option.value) {
-      option.hidden = false;
+      // WAREHOUSE_MANAGER bắt buộc chọn kho nên không được để trống.
+      option.hidden = role === 'WAREHOUSE_MANAGER';
       return;
     }
     const type = option.dataset.type;
@@ -186,15 +188,23 @@ function syncLocationRole() {
   if (role === 'ADMIN') {
     select.value = '';
     select.disabled = true;
+    select.required = false;
     hint.textContent = 'Quản trị viên không gán địa điểm.';
+  } else if (role === 'WAREHOUSE_MANAGER') {
+    select.disabled = false;
+    select.required = true;
+    hint.textContent = 'Bắt buộc chọn kho mà tài khoản sẽ quản lý.';
   } else if (role === 'STORE_MANAGER') {
     select.disabled = false;
+    select.required = true;
     hint.textContent = 'Bắt buộc chọn một cửa hàng.';
   } else if (role === 'STORE_STAFF') {
     select.disabled = false;
+    select.required = true;
     hint.textContent = 'Bắt buộc chọn cửa hàng mà nhân viên làm việc.';
   } else {
     select.disabled = false;
+    select.required = false;
     hint.textContent = 'Có thể gán kho trung tâm; bỏ trống nếu chưa xác định.';
   }
 }
@@ -216,11 +226,13 @@ function bindForm() {
       ? Number(form.elements.locationId.value)
       : null;
 
-    if ((role === 'STORE_MANAGER' || role === 'STORE_STAFF') && !locationId) {
+    if ((role === 'STORE_MANAGER' || role === 'STORE_STAFF' || role === 'WAREHOUSE_MANAGER') && !locationId) {
       toast(
         role === 'STORE_STAFF'
           ? 'Nhân viên cửa hàng bắt buộc được gán vào một cửa hàng'
-          : 'Quản lý cửa hàng bắt buộc được gán vào một cửa hàng',
+          : role === 'WAREHOUSE_MANAGER'
+            ? 'Quản lý kho phải được gán kho'
+            : 'Quản lý cửa hàng bắt buộc được gán vào một cửa hàng',
         'warning',
       );
       return;

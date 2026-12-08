@@ -27,6 +27,10 @@ export interface MonthlyReportData {
   to: string;
   scopeLabel: string;
   storeAddress?: string;
+  /** Phạm vi kho (STEP 9, kế hoạch đa kho): có mặt khi báo cáo lọc theo kho. */
+  warehouseId?: number;
+  warehouseCode?: string;
+  warehouseName?: string;
   isSystemWide: boolean;
   generatedBy: string;
   generatedRoleLabel: string;
@@ -351,6 +355,13 @@ function buildMetaTable(data: MonthlyReportData) {
   if (data.storeAddress) {
     metaRows.push([`Địa chỉ cửa hàng: ${data.storeAddress}`, '']);
   }
+  if (data.warehouseCode && data.warehouseName) {
+    // Báo cáo lọc theo kho (STEP 9): ghi rõ kho phạm vi ngay dưới meta chính.
+    metaRows.push([
+      `Phạm vi kho: ${data.warehouseCode} — ${data.warehouseName}`,
+      '',
+    ]);
+  }
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
@@ -501,7 +512,7 @@ export async function buildMonthlyReportDocx(
 
   if (data.isSystemWide && data.documents.stockImports) {
     kpiRows.push([
-      'Phiếu nhập kho trung tâm trong tháng',
+      'Phiếu nhập kho trong tháng',
       `${formatQty(data.documents.stockImports.total)} phiếu`,
       `Tổng nhập: ${formatQty(data.documents.stockImports.totalBaseQuantity)} ĐVT cơ bản`,
     ]);
@@ -511,7 +522,7 @@ export async function buildMonthlyReportDocx(
     `Mặt hàng tồn thấp hiện tại (< ${data.lowStockThreshold} ĐVT cơ bản)`,
     `${formatQty(data.summary.lowStockCount)} dòng tồn`,
     data.isSystemWide
-      ? 'Tính gộp Kho trung tâm và các cửa hàng'
+      ? 'Tính gộp các kho và cửa hàng'
       : 'Tại thời điểm xuất báo cáo',
   ]);
 
@@ -715,7 +726,7 @@ export async function buildMonthlyReportDocx(
   children.push(
     noteParagraph(
       data.isSystemWide
-        ? 'Số liệu tồn kho được chụp tại thời điểm xuất báo cáo, bao gồm cả Kho trung tâm và các cửa hàng.'
+        ? 'Số liệu tồn kho được chụp tại thời điểm xuất báo cáo, bao gồm cả các kho và cửa hàng.'
         : 'Số liệu tồn kho của cửa hàng được chụp tại thời điểm xuất báo cáo.',
     ),
   );

@@ -20,7 +20,7 @@
 
 **Công nghệ:** NestJS 11 · TypeORM 0.3 · MySQL 8 · JWT (access + refresh trong cookie httpOnly) · Passport · bcryptjs · class-validator · Winston · frontend HTML/ES Module thuần + Bootstrap local.
 
-**Bài toán:** ERP cho chuỗi tạp hoá gồm **1 kho trung tâm** và **nhiều cửa hàng**: nhập kho → đề nghị cấp hàng → xuất kho → nhận hàng → trả hàng → bán tại quầy → báo cáo.
+**Bài toán:** ERP cho chuỗi tạp hoá gồm **2 kho** (`KHO_TT` kho trung tâm, `KHO_2` kho phụ) và **nhiều cửa hàng**: nhập kho → đề nghị cấp hàng → xuất kho → nhận hàng → trả hàng → bán tại quầy → báo cáo. Mọi chứng từ cấp hàng gắn với một kho cụ thể (multi-warehouse, xem `docs/ke-hoach-trien-khai-da-kho.md`).
 
 ---
 
@@ -98,7 +98,7 @@ scripts/                        script E2E PowerShell + script sinh báo cáo
 | **Thay đổi tồn kho (hàm duy nhất)** | `src/modules/inventories/inventories.service.ts` | **`adjustStock()`** |
 | Chặn tồn kho âm | `src/modules/inventories/inventories.service.ts` | `adjustStock()` (ném `BadRequestException`) |
 | Ép phạm vi cửa hàng khi xem tồn | `src/modules/inventories/inventories.service.ts` | `resolveLocationId()` |
-| Nhập kho (cộng tồn kho trung tâm) | `src/modules/stock-imports/stock-imports.controller.ts` → `stock-imports.service.ts` | `create()` |
+| Nhập kho (cộng tồn kho của kho chỉ định trên phiếu) | `src/modules/stock-imports/stock-imports.controller.ts` → `stock-imports.service.ts` | `create()` |
 | Sinh mã phiếu nhập `PN...` | `src/modules/stock-imports/stock-imports.service.ts` | `generateCode()` |
 
 ### 3.4 Nhóm cấp hàng (luồng chính của đồ án)
@@ -112,7 +112,7 @@ scripts/                        script E2E PowerShell + script sinh báo cáo
 | Huỷ đề nghị | `src/modules/requisitions/requisitions.service.ts` | `cancel()` |
 | Sinh mã đề nghị `DN...` | `src/modules/requisitions/requisitions.service.ts` | `generateCode()` |
 | **Tạo phiếu xuất từ đề nghị đã duyệt** | `src/modules/deliveries/deliveries.controller.ts` → `deliveries.service.ts` | `create()` |
-| **Duyệt phiếu xuất (trừ tồn kho trung tâm)** | `src/modules/deliveries/deliveries.service.ts` | `approve()` |
+| **Duyệt phiếu xuất (trừ tồn kho theo `warehouseId` của phiếu)** | `src/modules/deliveries/deliveries.service.ts` | `approve()` |
 | **Cửa hàng xác nhận thực nhận (cộng tồn cửa hàng)** | `src/modules/deliveries/deliveries.service.ts` | `confirm()` |
 | **Tạo phiếu xuất bổ sung cho phần thiếu** | `src/modules/deliveries/deliveries.service.ts` | `supplement()` |
 | Huỷ phiếu xuất | `src/modules/deliveries/deliveries.service.ts` | `cancel()` |
@@ -200,7 +200,7 @@ scripts/                        script E2E PowerShell + script sinh báo cáo
 [STORE_MANAGER]  POST /requisitions                → PENDING
 [ADMIN|KHO]      PATCH /requisitions/:id/approve   → APPROVED (có thể giảm số lượng)
 [ADMIN|KHO]      POST /deliveries                 → PENDING  (CHƯA trừ tồn)
-[ADMIN|KHO]      PATCH /deliveries/:id/approve     → APPROVED (TRỪ tồn kho trung tâm)
+[ADMIN|KHO]      PATCH /deliveries/:id/approve     → APPROVED (TRỪ tồn kho theo warehouseId của phiếu)
 [STORE_MANAGER]  PATCH /deliveries/:id/confirm     → RECEIVED (CỘNG tồn cửa hàng theo số thực nhận)
 [ADMIN|KHO]      POST /deliveries/:id/supplement   → phiếu bổ sung cho phần thiếu
 ```
@@ -218,7 +218,7 @@ Bảng trạng thái tương ứng: `RequisitionStatus`, `DeliveryStatus` trong 
 ```text
 [STORE_MANAGER]  POST /returns                 → PENDING   (chưa đổi tồn)
 [ADMIN|KHO]      PATCH /returns/:id/approve    → APPROVED  (TRỪ tồn cửa hàng)
-[ADMIN|KHO]      PATCH /returns/:id/confirm    → RECEIVED  (CỘNG tồn kho trung tâm)
+[ADMIN|KHO]      PATCH /returns/:id/confirm    → RECEIVED  (CỘNG tồn kho theo warehouseId của phiếu xuất gốc)
 ```
 
 File: `src/modules/returns/returns.service.ts` — lý do trả là enum `ReturnReason`, bắt buộc khi tạo phiếu.
@@ -238,7 +238,7 @@ File: `src/modules/returns/returns.service.ts` — lý do trả là enum `Return
 ### 4.4 Luồng nhập kho
 
 ```text
-[ADMIN|KHO]  POST /stock-imports → tạo phiếu PN... + CỘNG tồn kho trung tâm (1 transaction)
+[ADMIN|KHO]  POST /stock-imports → tạo phiếu PN... + CỘNG tồn kho của kho nhập (1 transaction)
 ```
 
 File: `src/modules/stock-imports/stock-imports.service.ts` → `create()`.
@@ -253,6 +253,7 @@ File: `src/modules/stock-imports/stock-imports.service.ts` → `create()`.
 | **Mọi thay đổi tồn kho đi qua 1 hàm** | `src/modules/inventories/inventories.service.ts` → `adjustStock()` | Vừa cập nhật số tồn vừa ghi 1 dòng thẻ kho, chặn tồn âm. |
 | **Tồn kho lưu theo ĐVT cơ bản** | `inventory.entity.ts` + `toBaseQuantity()` | Mọi dòng phiếu lưu song song `quantity` (theo ĐVT chọn) và `baseQuantity`. |
 | **Không tin `storeId`/`locationId` từ client** | `sales`, `requisitions`, `returns`, `inventories`, `locations`, `dashboard` service | Lấy từ token; nếu client gửi khác thì bị ép lại hoặc bỏ qua. |
+| **Phạm vi theo kho (multi-warehouse)** | `src/common/warehouse/warehouse-scope.ts` → `buildWarehouseScope()` | QL kho chỉ thấy chứng từ của kho mình quản lý (`user.locationId`); cửa hàng chỉ thấy kho được gán; `warehouseId` phiếu xuất lấy từ đề nghị, phiếu trả lấy từ phiếu xuất gốc — không chọn "kho active đầu tiên". |
 | **Transaction khi đổi tồn** | 5 service kho/trả/bán | `dataSource.transaction(...)` để không lưu nửa vời khi tồn không đủ. |
 | **Snapshot giá** | `sales.service.ts` → `prepareItems()` | Doanh thu lịch sử bất biến. |
 | **Mã phiếu theo ngày** | `generateCode()` ở 5 service | `PN` nhập · `DN` đề nghị · `PX` xuất · `PT` trả · `BH` bán + `YYYYMMDD` + số thứ tự. |
@@ -293,7 +294,7 @@ Chi tiết từng endpoint: xem mục 8 bên dưới hoặc `docs/architecture.m
 | Entity | Bảng | Ý nghĩa | File |
 |---|---|---|---|
 | `User` | `users` | Tài khoản, mật khẩu băm, vai trò, cửa hàng | `src/entities/user.entity.ts` |
-| `Location` | `locations` | Kho trung tâm / cửa hàng | `src/entities/location.entity.ts` |
+| `Location` | `locations` | Kho / cửa hàng (`type`; cửa hàng có thể gắn kho cha qua `warehouseId`) | `src/entities/location.entity.ts` |
 | `Category` | `categories` | Nhóm hàng | `src/entities/category.entity.ts` |
 | `Unit` | `units` | Đơn vị tính | `src/entities/unit.entity.ts` |
 | `Product` | `products` | Sản phẩm (SKU) | `src/entities/product.entity.ts` |
@@ -441,11 +442,12 @@ Sơ đồ quan hệ chi tiết: `docs/erd.md`.
 |---|---|---|---|
 | `admin` | `Admin@123` | ADMIN | — |
 | `khohang` | `Kho@123` | Quản lý kho | KHO_TT |
-| `ch01` / `ch02` / `ch03` | `Ch@123` | Quản lý cửa hàng | CH01 / CH02 / CH03 |
+| `kho2` | `Kho2@123` | Quản lý kho | KHO_2 |
+| `ch01` / `ch02` / `ch03` | `Ch@123` | Quản lý cửa hàng | CH01 / CH02 (thuộc KHO_TT) · CH03 (thuộc KHO_2) |
 | `nv01`, `nv02` | `Nv@123` | Nhân viên bán hàng | CH01 |
 | `nv03` | `Nv@123` | Nhân viên bán hàng | CH02 |
 
-Seed sẵn các trạng thái để demo: đề nghị chờ duyệt / đã duyệt / bị từ chối, phiếu xuất nhận thiếu, phiếu xuất bổ sung, phiếu trả chờ duyệt và đã nhận. Chi tiết kịch bản: `docs/demo.md`.
+Seed sẵn các trạng thái để demo: đề nghị chờ duyệt / đã duyệt / bị từ chối, phiếu xuất nhận thiếu, phiếu xuất bổ sung, phiếu trả chờ duyệt và đã nhận, **chuỗi multi-warehouse CH03 → KHO_2** (đề nghị `DN20261208007` → phiếu xuất `PX20261208006` → phiếu trả `PT20261208004` trả về đúng KHO_2). Chi tiết kịch bản: `docs/demo.md` và `docs/quy-trinh-demo.md`.
 
 ---
 
@@ -457,7 +459,7 @@ npm run db:create     # tạo database từ .env
 npm run seed          # nạp dữ liệu mẫu
 npm run start:dev     # chạy dev, mặc định http://localhost:3000
 npm run build         # biên dịch
-npm test              # unit test (12 test)
+npm test              # unit test (49 test)
 ```
 
 E2E theo luồng nghiệp vụ (cần server đang chạy):

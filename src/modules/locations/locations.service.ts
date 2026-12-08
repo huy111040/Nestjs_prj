@@ -4,6 +4,7 @@
  */
 
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -37,6 +38,7 @@ export class LocationsService {
 
     const qb = this.locationRepository
       .createQueryBuilder('location')
+      .leftJoinAndSelect('location.warehouse', 'warehouse')
       .orderBy('location.id', 'ASC')
       .skip((page - 1) * limit)
       .take(limit);
@@ -54,6 +56,11 @@ export class LocationsService {
     if (query.type) {
       qb.andWhere('location.type = :type', { type: query.type });
     }
+    if (query.warehouseId) {
+      qb.andWhere('location.warehouseId = :warehouseId', {
+        warehouseId: query.warehouseId,
+      });
+    }
     if (query.isActive !== undefined) {
       qb.andWhere('location.isActive = :isActive', {
         isActive: query.isActive,
@@ -63,7 +70,13 @@ export class LocationsService {
     const [items, total] = await qb.getManyAndCount();
 
     return {
-      items,
+      // Kèm warehouseCode/warehouseName phẳng để frontend hiển thị cột kho
+      // mà không phải đi sâu vào quan hệ warehouse.
+      items: items.map((location) => ({
+        ...location,
+        warehouseCode: location.warehouse?.code ?? null,
+        warehouseName: location.warehouse?.name ?? null,
+      })),
       meta: {
         total,
         page,
@@ -110,6 +123,8 @@ export class LocationsService {
       throw new ConflictException('Mã kho/cửa hàng đã tồn tại');
     }
 
+    await this.validateWarehouseAssignment(dto.type, dto.warehouseId);
+
     const location = this.locationRepository.create(dto);
     return this.locationRepository.save(location);
   }
@@ -126,8 +141,51 @@ export class LocationsService {
       }
     }
 
+    // Loại và kho phục vụ có thể được sửa riêng lẻ — validate trên giá trị
+    // hiệu dụng (dto ghi đè entity) để không bỏ sót trường hợp đổi loại.
+    const effectiveType = dto.type ?? location.type;
+    const effectiveWarehouseId =
+      dto.warehouseId !== undefined ? dto.warehouseId : location.warehouseId;
+    await this.validateWarehouseAssignment(effectiveType, effectiveWarehouseId);
+
     Object.assign(location, dto);
     return this.locationRepository.save(location);
+  }
+
+  /**
+   * Kiểm tra ràng buộc multi-warehouse của `warehouseId` theo loại địa điểm:
+   * STORE có thể gắn kho phục vụ (tồn tại, đúng loại WAREHOUSE, đang hoạt
+   * động); WAREHOUSE bắt buộc không được gắn kho (warehouseId = null).
+   */
+  private async validateWarehouseAssignment(
+    type: LocationType,
+    warehouseId?: number | null,
+  ): Promise<void> {
+    if (type === LocationType.WAREHOUSE) {
+      if (warehouseId !== undefined && warehouseId !== null) {
+        throw new BadRequestException(
+          'Kho không được gán kho phục vụ cho chính nó',
+        );
+      }
+      return;
+    }
+
+    if (warehouseId === undefined || warehouseId === null) {
+      return;
+    }
+
+    const warehouse = await this.locationRepository.findOne({
+      where: { id: warehouseId },
+    });
+    if (!warehouse) {
+      throw new BadRequestException('Kho phục vụ không tồn tại');
+    }
+    if (warehouse.type !== LocationType.WAREHOUSE) {
+      throw new BadRequestException('Kho phục vụ phải là một kho');
+    }
+    if (!warehouse.isActive) {
+      throw new BadRequestException('Kho phục vụ không còn hoạt động');
+    }
   }
 
   async remove(id: number) {

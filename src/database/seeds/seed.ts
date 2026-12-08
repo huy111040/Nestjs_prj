@@ -10,6 +10,7 @@ import 'reflect-metadata';
 import * as bcrypt from 'bcryptjs';
 import { DeliveryStatus } from '../../common/enums/delivery-status.enum';
 import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
+import { LocationType } from '../../common/enums/location-type.enum';
 import { RequisitionStatus } from '../../common/enums/requisition-status.enum';
 import { ReturnStatus } from '../../common/enums/return-status.enum';
 import { Role } from '../../common/enums/role.enum';
@@ -100,10 +101,42 @@ async function seed() {
 
   // ===== Địa điểm =====
   const locationRepo = AppDataSource.getRepository(Location);
-  const locations = await locationRepo.save(
-    locationSeeds.map((seed) => locationRepo.create(seed)),
+  // Tạo 2 pha: kho trước rồi mới tới cửa hàng để gán warehouseId đã sinh id.
+  const warehouseSeeds = locationSeeds.filter(
+    (seed) => seed.type === LocationType.WAREHOUSE,
   );
-  const locationByCode = new Map(locations.map((location) => [location.code, location]));
+  const storeSeeds = locationSeeds.filter(
+    (seed) => seed.type === LocationType.STORE,
+  );
+  const warehouses = await locationRepo.save(
+    warehouseSeeds.map((seed) => locationRepo.create(seed)),
+  );
+  const warehouseByCode = new Map(
+    warehouses.map((warehouse) => [warehouse.code, warehouse]),
+  );
+  const storeLocations: Location[] = [];
+  for (const seed of storeSeeds) {
+    const { warehouseCode, ...locationData } = seed;
+    const parentWarehouse = warehouseCode
+      ? warehouseByCode.get(warehouseCode)
+      : undefined;
+    if (warehouseCode && !parentWarehouse) {
+      throw new Error(
+        `Không tìm thấy kho "${warehouseCode}" cho cửa hàng ${seed.code}`,
+      );
+    }
+    storeLocations.push(
+      locationRepo.create({
+        ...locationData,
+        warehouseId: parentWarehouse?.id ?? null,
+      }),
+    );
+  }
+  const stores = await locationRepo.save(storeLocations);
+  const locations = [...warehouses, ...stores];
+  const locationByCode = new Map(
+    locations.map((location) => [location.code, location]),
+  );
   const warehouse = locationByCode.get('KHO_TT');
   if (!warehouse) {
     throw new Error('Không tìm thấy kho trung tâm KHO_TT');
@@ -220,10 +253,16 @@ async function seed() {
 
   let importIndex = 1;
   for (const seed of stockImportSeeds) {
+    const importLocation = locationByCode.get(seed.warehouseCode ?? 'KHO_TT');
+    if (!importLocation) {
+      throw new Error(
+        `Không tìm thấy kho "${seed.warehouseCode ?? 'KHO_TT'}" cho phiếu nhập`,
+      );
+    }
     const code = buildImportCode(importIndex);
     const importEntity = importRepo.create({
       code,
-      locationId: warehouse.id,
+      locationId: importLocation.id,
       note: seed.note,
       createdBy: admin.id,
     });
@@ -256,11 +295,11 @@ async function seed() {
       );
 
       let inventory = await inventoryRepo.findOne({
-        where: { locationId: warehouse.id, productId: product.id },
+        where: { locationId: importLocation.id, productId: product.id },
       });
       if (!inventory) {
         inventory = inventoryRepo.create({
-          locationId: warehouse.id,
+          locationId: importLocation.id,
           productId: product.id,
           quantity: baseQuantity,
         });
@@ -271,7 +310,7 @@ async function seed() {
 
       await transactionRepo.save(
         transactionRepo.create({
-          locationId: warehouse.id,
+          locationId: importLocation.id,
           productId: product.id,
           quantityChange: baseQuantity,
           type: InventoryTransactionType.IMPORT,
@@ -378,9 +417,16 @@ async function seed() {
     const creator = getUser(seed.createdBy);
     const approver = seed.approvedBy ? getUser(seed.approvedBy) : null;
 
+    if (store.warehouseId === null || store.warehouseId === undefined) {
+      throw new Error(
+        `Cửa hàng ${seed.storeCode} chưa được gắn kho phục vụ cho đề nghị ${seed.codeIndex}`,
+      );
+    }
+
     const requisition = requisitionRepo.create({
       code: buildCode('DN', seed.codeIndex),
       storeId: store.id,
+      warehouseId: store.warehouseId,
       status: seed.status,
       note: seed.note,
       createdBy: creator.id,
@@ -443,7 +489,7 @@ async function seed() {
     const delivery = deliveryRepo.create({
       code: buildCode('PX', seed.codeIndex),
       requisitionId: requisition.id,
-      warehouseId: warehouse.id,
+      warehouseId: requisition.warehouseId,
       storeId: store.id,
       parentDeliveryId: parentDelivery?.id ?? null,
       status: seed.status,
@@ -493,7 +539,7 @@ async function seed() {
 
       if (isOut) {
         await adjust({
-          locationId: warehouse.id,
+          locationId: delivery.warehouseId,
           productId: product.id,
           quantityChange: -baseQuantity,
           type: InventoryTransactionType.DELIVERY_OUT,
@@ -525,6 +571,12 @@ async function seed() {
   // --- Phiếu trả hàng ---
   for (const seed of returnSeeds) {
     const store = getLocation(seed.storeCode);
+    const sourceDelivery = deliveryByIndex.get(seed.deliveryIndex);
+    if (!sourceDelivery) {
+      throw new Error(
+        `Không tìm thấy phiếu xuất gốc #${seed.deliveryIndex} cho phiếu trả ${seed.codeIndex}`,
+      );
+    }
     const creator = getUser(seed.createdBy);
     const approver = seed.approvedBy ? getUser(seed.approvedBy) : null;
     const receiver = seed.receivedBy ? getUser(seed.receivedBy) : null;
@@ -532,7 +584,8 @@ async function seed() {
     const stockReturn = returnRepo.create({
       code: buildCode('PT', seed.codeIndex),
       storeId: store.id,
-      warehouseId: warehouse.id,
+      deliveryId: sourceDelivery.id,
+      warehouseId: sourceDelivery.warehouseId,
       status: seed.status,
       reason: seed.reason,
       note: seed.note,
@@ -589,7 +642,7 @@ async function seed() {
 
       if (isReceived && receivedBaseQuantity !== null) {
         await adjust({
-          locationId: warehouse.id,
+          locationId: stockReturn.warehouseId,
           productId: product.id,
           quantityChange: receivedBaseQuantity,
           type: InventoryTransactionType.RETURN_IN,
@@ -694,6 +747,7 @@ async function seed() {
   console.log('Tài khoản demo:');
   console.log('  admin   / Admin@123  (ADMIN)');
   console.log('  khohang / Kho@123    (WAREHOUSE_MANAGER - KHO_TT)');
+  console.log('  kho2    / Kho2@123   (WAREHOUSE_MANAGER - KHO_2)');
   console.log('  ch01    / Ch@123     (STORE_MANAGER - CH01)');
   console.log('  ch02    / Ch@123     (STORE_MANAGER - CH02)');
   console.log('  ch03    / Ch@123     (STORE_MANAGER - CH03)');

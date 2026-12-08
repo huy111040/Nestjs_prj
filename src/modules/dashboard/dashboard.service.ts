@@ -78,20 +78,22 @@ export class DashboardService {
    */
   async summary(query: QueryDashboardDto, user: AuthUser) {
     const storeId = this.resolveStoreId(query.storeId, user);
+    const warehouse = await this.resolveWarehouseScope(user, query.warehouseId);
+    const warehouseId = warehouse?.id;
 
     const saleQb = this.saleRepository
       .createQueryBuilder('sale')
       .select('COALESCE(SUM(sale.totalRevenue), 0)', 'revenue')
       .addSelect('COUNT(sale.id)', 'salesCount')
       .where('sale.status = :status', { status: SaleStatus.RECORDED });
-    this.applySaleFilters(saleQb, storeId, query.from, query.to);
+    this.applySaleFilters(saleQb, storeId, query.from, query.to, warehouseId);
 
     const quantityQb = this.saleItemRepository
       .createQueryBuilder('item')
       .innerJoin('item.sale', 'sale')
       .select('COALESCE(SUM(item.baseQuantity), 0)', 'soldQuantity')
       .where('sale.status = :status', { status: SaleStatus.RECORDED });
-    this.applySaleFilters(quantityQb, storeId, query.from, query.to);
+    this.applySaleFilters(quantityQb, storeId, query.from, query.to, warehouseId);
 
     const requisitionQb = this.requisitionRepository
       .createQueryBuilder('requisition')
@@ -126,6 +128,29 @@ export class DashboardService {
       returnQb.andWhere('stockReturn.storeId = :storeId', { storeId });
       lowStockQb.andWhere('inventory.locationId = :storeId', { storeId });
     }
+    if (warehouseId !== undefined) {
+      requisitionQb.andWhere('requisition.warehouseId = :warehouseId', {
+        warehouseId,
+      });
+      deliveryQb.andWhere('delivery.warehouseId = :warehouseId', {
+        warehouseId,
+      });
+      confirmQb.andWhere('delivery.warehouseId = :warehouseId', {
+        warehouseId,
+      });
+      returnQb.andWhere('stockReturn.warehouseId = :warehouseId', {
+        warehouseId,
+      });
+      // Tồn kho thấp theo kho: inventory.locationId chính là id của kho đó.
+      // Khi lọc đồng thời storeId và warehouseId thì storeId thắng (kế hoạch
+      // STEP 9): một location không thể vừa là store vừa là kho, nên gộp cả
+      // hai điều kiện locationId sẽ luôn trả về rỗng.
+      if (!storeId) {
+        lowStockQb.andWhere('inventory.locationId = :warehouseId', {
+          warehouseId,
+        });
+      }
+    }
 
     const [saleRaw, quantityRaw, pendingRequisitions, pendingDeliveries, awaitingConfirmation, pendingReturns, lowStockCount] =
       await Promise.all([
@@ -153,6 +178,7 @@ export class DashboardService {
 
   async revenueByStore(query: QueryDashboardDto, user: AuthUser) {
     const storeId = this.resolveStoreId(query.storeId, user);
+    const warehouse = await this.resolveWarehouseScope(user, query.warehouseId);
 
     const qb = this.saleRepository
       .createQueryBuilder('sale')
@@ -164,6 +190,12 @@ export class DashboardService {
       .addSelect('COUNT(sale.id)', 'salesCount')
       .where('sale.status = :status', { status: SaleStatus.RECORDED });
     this.applySaleFilters(qb, storeId, query.from, query.to);
+    if (warehouse) {
+      // Danh sách cửa hàng chỉ gồm những store thuộc kho đang lọc.
+      qb.andWhere('store.warehouseId = :warehouseId', {
+        warehouseId: warehouse.id,
+      });
+    }
 
     const rows = await qb
       .groupBy('store.id')
@@ -183,6 +215,7 @@ export class DashboardService {
 
   async revenueTrend(query: QueryRevenueTrendDto, user: AuthUser) {
     const storeId = this.resolveStoreId(query.storeId, user);
+    const warehouse = await this.resolveWarehouseScope(user, query.warehouseId);
     const groupBy = query.groupBy ?? 'month';
     const format = groupBy === 'day' ? '%Y-%m-%d' : '%Y-%m';
 
@@ -192,7 +225,13 @@ export class DashboardService {
       .addSelect('COALESCE(SUM(sale.totalRevenue), 0)', 'revenue')
       .addSelect('COUNT(sale.id)', 'salesCount')
       .where('sale.status = :status', { status: SaleStatus.RECORDED });
-    this.applySaleFilters(qb, storeId, query.from, query.to);
+    this.applySaleFilters(
+      qb,
+      storeId,
+      query.from,
+      query.to,
+      warehouse?.id,
+    );
 
     const rows = await qb
       .groupBy('period')
@@ -208,6 +247,7 @@ export class DashboardService {
 
   async categoryStructure(query: QueryDashboardDto, user: AuthUser) {
     const storeId = this.resolveStoreId(query.storeId, user);
+    const warehouse = await this.resolveWarehouseScope(user, query.warehouseId);
 
     const qb = this.deliveryRepository
       .createQueryBuilder('delivery')
@@ -236,6 +276,11 @@ export class DashboardService {
 
     if (storeId) {
       qb.andWhere('delivery.storeId = :storeId', { storeId });
+    }
+    if (warehouse) {
+      qb.andWhere('delivery.warehouseId = :warehouseId', {
+        warehouseId: warehouse.id,
+      });
     }
     if (query.from) {
       qb.andWhere('delivery.createdAt >= :from', {
@@ -273,6 +318,7 @@ export class DashboardService {
 
   async topProducts(query: QueryTopProductsDto, user: AuthUser) {
     const storeId = this.resolveStoreId(query.storeId, user);
+    const warehouse = await this.resolveWarehouseScope(user, query.warehouseId);
     const limit = query.limit ?? 10;
     const orderBy = query.orderBy ?? 'revenue';
 
@@ -288,7 +334,7 @@ export class DashboardService {
       .addSelect('COALESCE(SUM(item.baseQuantity), 0)', 'quantity')
       .addSelect('COALESCE(SUM(item.revenue), 0)', 'revenue')
       .where('sale.status = :status', { status: SaleStatus.RECORDED });
-    this.applySaleFilters(qb, storeId, query.from, query.to);
+    this.applySaleFilters(qb, storeId, query.from, query.to, warehouse?.id);
 
     const rows = await qb
       .groupBy('product.id')
@@ -311,14 +357,17 @@ export class DashboardService {
 
   /**
    * Tổng hợp dữ liệu báo cáo thống kê theo tháng (`YYYY-MM`).
-   * ADMIN / WAREHOUSE_MANAGER xuất toàn bộ cửa hàng (gộp Kho trung tâm ở tồn kho)
-   * hoặc lọc 1 cửa hàng; STORE_MANAGER bị khoá cứng theo cửa hàng được gán.
+   * ADMIN / WAREHOUSE_MANAGER xuất toàn bộ cửa hàng (gộp các kho ở tồn kho),
+   * lọc theo kho (`warehouseId`) hoặc 1 cửa hàng; STORE_MANAGER bị khoá cứng
+   * theo cửa hàng được gán.
    */
   async getMonthlyReportData(
     query: ExportDashboardWordDto,
     user: AuthUser,
   ): Promise<MonthlyReportData> {
     const storeId = this.resolveStoreId(query.storeId, user);
+    const warehouse = await this.resolveWarehouseScope(user, query.warehouseId);
+    const warehouseId = warehouse?.id;
     const month = this.resolveReportMonth(query.month);
     const [yearStr, monthStr] = month.split('-');
     const year = Number(yearStr);
@@ -347,7 +396,7 @@ export class DashboardService {
       .select('COUNT(sale.id)', 'count')
       .addSelect('COALESCE(SUM(sale.totalRevenue), 0)', 'revenue')
       .where('sale.status = :status', { status: SaleStatus.CANCELLED });
-    this.applySaleFilters(cancelledQb, storeId, from, to);
+    this.applySaleFilters(cancelledQb, storeId, from, to, warehouseId);
 
     const lowStockQb = this.inventoryRepository
       .createQueryBuilder('inventory')
@@ -371,8 +420,14 @@ export class DashboardService {
       .addOrderBy('location.code', 'ASC')
       .addOrderBy('inventory.quantity', 'ASC')
       .limit(100);
+    // storeId thắng khi lọc đồng thời cả hai (kế hoạch STEP 9): một location
+    // không thể vừa là store vừa là kho, gộp cả hai điều kiện sẽ luôn rỗng.
     if (storeId !== undefined) {
       lowStockQb.andWhere('inventory.locationId = :storeId', { storeId });
+    } else if (warehouseId !== undefined) {
+      lowStockQb.andWhere('inventory.locationId = :warehouseId', {
+        warehouseId,
+      });
     }
 
     const [
@@ -389,30 +444,52 @@ export class DashboardService {
       stockImportsSummary,
       transferDetails,
     ] = await Promise.all([
-      this.summary({ from, to, storeId }, user),
+      this.summary({ from, to, storeId, warehouseId }, user),
       cancelledQb.getRawOne(),
-      this.countDocumentStatuses(this.requisitionRepository, storeId, startAt, endAt),
-      this.countDocumentStatuses(this.deliveryRepository, storeId, startAt, endAt),
-      this.countDocumentStatuses(this.returnRepository, storeId, startAt, endAt),
-      this.categoryStructure({ from, to, storeId }, user),
+      this.countDocumentStatuses(
+        this.requisitionRepository,
+        storeId,
+        startAt,
+        endAt,
+        warehouseId,
+      ),
+      this.countDocumentStatuses(
+        this.deliveryRepository,
+        storeId,
+        startAt,
+        endAt,
+        warehouseId,
+      ),
+      this.countDocumentStatuses(
+        this.returnRepository,
+        storeId,
+        startAt,
+        endAt,
+        warehouseId,
+      ),
+      this.categoryStructure({ from, to, storeId, warehouseId }, user),
       this.topProducts(
-        { from, to, storeId, limit: 10, orderBy: 'revenue' },
+        { from, to, storeId, warehouseId, limit: 10, orderBy: 'revenue' },
         user,
       ),
       lowStockQb.getRawMany(),
       storeId === undefined
-        ? this.revenueByStore({ from, to }, user)
+        ? this.revenueByStore({ from, to, warehouseId }, user)
         : Promise.resolve([]),
       storeId === undefined
         ? this.locationRepository.find({
-            where: { type: LocationType.STORE, isActive: true },
+            where: {
+              type: LocationType.STORE,
+              isActive: true,
+              ...(warehouse ? { warehouseId: warehouse.id } : {}),
+            },
             order: { code: 'ASC' },
           })
         : Promise.resolve([]),
       storeId === undefined
-        ? this.getMonthlyStockImports(startAt, endAt)
+        ? this.getMonthlyStockImports(startAt, endAt, warehouseId)
         : Promise.resolve(undefined),
-      this.getMonthlyTransferDetails(storeId, startAt, endAt),
+      this.getMonthlyTransferDetails(storeId, startAt, endAt, warehouseId),
     ]);
 
     const revenueByStore =
@@ -429,11 +506,18 @@ export class DashboardService {
       monthLabel: `${monthStr}/${yearStr}`,
       from,
       to,
+      // Khi lọc đồng thời storeId và warehouseId thì storeId thắng (báo cáo
+      // theo cửa hàng có ý nghĩa cụ thể hơn); ghi chú tại đây theo kế hoạch.
       scopeLabel: storeLocation
         ? `${storeLocation.code} — ${storeLocation.name}`
-        : 'Toàn hệ thống (Tất cả cửa hàng & Kho trung tâm)',
+        : warehouse
+          ? `${warehouse.code} — ${warehouse.name}`
+          : 'Toàn hệ thống (Tất cả cửa hàng & kho)',
       storeAddress: storeLocation?.address || undefined,
-      isSystemWide: storeId === undefined,
+      warehouseId,
+      warehouseCode: warehouse?.code,
+      warehouseName: warehouse?.name,
+      isSystemWide: storeId === undefined && warehouseId === undefined,
       generatedBy: user.fullName || user.username,
       generatedRoleLabel: ROLE_LABELS_VI[user.role] ?? user.role,
       generatedAt: new Date(),
@@ -513,6 +597,7 @@ export class DashboardService {
     storeId: number | undefined,
     startAt: Date,
     endAt: Date,
+    warehouseId?: number,
   ): Promise<Record<string, number>> {
     const qb = repository
       .createQueryBuilder('doc')
@@ -523,6 +608,10 @@ export class DashboardService {
     if (storeId !== undefined) {
       qb.andWhere('doc.storeId = :storeId', { storeId });
     }
+    // Requisition/Delivery/StockReturn đều mang warehouseId từ STEP 2 trở đi.
+    if (warehouseId !== undefined) {
+      qb.andWhere('doc.warehouseId = :warehouseId', { warehouseId });
+    }
     const rows = await qb.groupBy('doc.status').getRawMany();
     const counts: Record<string, number> = {};
     for (const row of rows) {
@@ -531,20 +620,29 @@ export class DashboardService {
     return counts;
   }
 
-  private async getMonthlyStockImports(startAt: Date, endAt: Date) {
+  private async getMonthlyStockImports(
+    startAt: Date,
+    endAt: Date,
+    warehouseId?: number,
+  ) {
+    const countQb = this.stockImportRepository
+      .createQueryBuilder('imp')
+      .where('imp.createdAt >= :startAt', { startAt })
+      .andWhere('imp.createdAt <= :endAt', { endAt });
+    const qtyQb = this.stockImportItemRepository
+      .createQueryBuilder('item')
+      .innerJoin('item.stockImport', 'imp')
+      .select('COALESCE(SUM(item.baseQuantity), 0)', 'totalBaseQuantity')
+      .where('imp.createdAt >= :startAt', { startAt })
+      .andWhere('imp.createdAt <= :endAt', { endAt });
+    if (warehouseId !== undefined) {
+      // Phiếu nhập chỉ tính khi nhập vào đúng kho đang lọc.
+      countQb.andWhere('imp.locationId = :warehouseId', { warehouseId });
+      qtyQb.andWhere('imp.locationId = :warehouseId', { warehouseId });
+    }
     const [total, qtyRaw] = await Promise.all([
-      this.stockImportRepository
-        .createQueryBuilder('imp')
-        .where('imp.createdAt >= :startAt', { startAt })
-        .andWhere('imp.createdAt <= :endAt', { endAt })
-        .getCount(),
-      this.stockImportItemRepository
-        .createQueryBuilder('item')
-        .innerJoin('item.stockImport', 'imp')
-        .select('COALESCE(SUM(item.baseQuantity), 0)', 'totalBaseQuantity')
-        .where('imp.createdAt >= :startAt', { startAt })
-        .andWhere('imp.createdAt <= :endAt', { endAt })
-        .getRawOne(),
+      countQb.getCount(),
+      qtyQb.getRawOne(),
     ]);
     return {
       total,
@@ -561,6 +659,7 @@ export class DashboardService {
     storeId: number | undefined,
     startAt: Date,
     endAt: Date,
+    warehouseId?: number,
   ): Promise<MonthlyReportData['transferDetails']> {
     const qb = this.deliveryRepository
       .createQueryBuilder('delivery')
@@ -596,6 +695,9 @@ export class DashboardService {
       .addOrderBy('item.id', 'ASC');
     if (storeId !== undefined) {
       qb.andWhere('delivery.storeId = :storeId', { storeId });
+    }
+    if (warehouseId !== undefined) {
+      qb.andWhere('delivery.warehouseId = :warehouseId', { warehouseId });
     }
 
     const rows = await qb.getRawMany();
@@ -670,9 +772,17 @@ export class DashboardService {
     storeId: number | undefined,
     from?: string,
     to?: string,
+    warehouseId?: number,
   ) {
     if (storeId) {
       qb.andWhere('sale.storeId = :storeId', { storeId });
+    }
+    if (warehouseId !== undefined) {
+      // Sales chỉ tính khi cửa hàng thuộc kho đang lọc (join qua store).
+      qb.innerJoin('sale.store', 'saleStoreFilter');
+      qb.andWhere('saleStoreFilter.warehouseId = :warehouseId', {
+        warehouseId,
+      });
     }
     if (from) {
       qb.andWhere('sale.saleDate >= :from', { from: from.slice(0, 10) });
@@ -680,6 +790,52 @@ export class DashboardService {
     if (to) {
       qb.andWhere('sale.saleDate <= :to', { to: to.slice(0, 10) });
     }
+  }
+
+  /**
+   * Xác định phạm vi kho cho truy vấn dashboard (STEP 9, rule của STEP 2):
+   *
+   * - WAREHOUSE_MANAGER → luôn ép về kho được gán (`user.locationId`), bỏ qua
+   *   yêu cầu từ client; validate kho còn tồn tại/đúng loại/active.
+   * - ADMIN → dùng `requestedWarehouseId` (đã validate); không truyền = không lọc.
+   * - Role cửa hàng → không lọc theo kho ở đây (đã khoá cứng theo store của mình).
+   */
+  private async resolveWarehouseScope(
+    user: AuthUser,
+    requestedWarehouseId?: number,
+  ): Promise<Location | undefined> {
+    if (user.role === Role.WAREHOUSE_MANAGER) {
+      if (!user.locationId) {
+        throw new BadRequestException('Quản lý kho chưa được gán kho');
+      }
+      const warehouse = await this.locationRepository.findOneBy({
+        id: user.locationId,
+      });
+      if (
+        !warehouse ||
+        warehouse.type !== LocationType.WAREHOUSE ||
+        !warehouse.isActive
+      ) {
+        throw new BadRequestException('Kho được giao không còn hoạt động');
+      }
+      return warehouse;
+    }
+    if (user.role === Role.ADMIN && requestedWarehouseId !== undefined) {
+      const warehouse = await this.locationRepository.findOneBy({
+        id: requestedWarehouseId,
+      });
+      if (!warehouse) {
+        throw new NotFoundException('Không tìm thấy kho');
+      }
+      if (warehouse.type !== LocationType.WAREHOUSE) {
+        throw new BadRequestException('Địa điểm chỉ định không phải là kho');
+      }
+      if (!warehouse.isActive) {
+        throw new BadRequestException('Kho không còn hoạt động');
+      }
+      return warehouse;
+    }
+    return undefined;
   }
 
   /**

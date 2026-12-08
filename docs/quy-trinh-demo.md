@@ -11,11 +11,12 @@ Thời lượng gợi ý khoảng 15–20 phút. Giáo viên có thể theo dõi
 | Vai trò | Tài khoản | Mật khẩu | Phạm vi chính |
 |---|---|---|---|
 | Quản trị viên | admin | Admin@123 | Quản lý tài khoản và danh mục, xem dữ liệu toàn hệ thống |
-| Quản lý kho | khohang | Kho@123 | Nhập kho, duyệt cấp hàng, xuất hàng và nhận hàng trả |
-| Quản lý cửa hàng | ch01 | Ch@123 | Cửa hàng CH01, tạo đề nghị, nhận hàng, tạo phiếu trả và xem hoạt động cửa hàng |
+| Quản lý kho | khohang | Kho@123 | Nhập kho, duyệt cấp hàng, xuất hàng và nhận hàng trả tại **KHO_TT** |
+| Quản lý kho (kho 2) | kho2 | Kho2@123 | nghiệp vụ kho tại **KHO_2** (cung cấp cho CH03) |
+| Quản lý cửa hàng | ch01 | Ch@123 | Cửa hàng CH01 (thuộc KHO_TT), tạo đề nghị, nhận hàng, tạo phiếu trả và xem hoạt động cửa hàng |
 | Nhân viên cửa hàng | nv01 | Nv@123 | Cửa hàng CH01, tra hàng và nhập đơn bán |
 
-Tài khoản quản lý cửa hàng CH02 và CH03 là ch02 và ch03, cùng mật khẩu Ch@123. Nhân viên CH01 thứ hai là nv02 với mật khẩu Nv@123. Có thể dùng ch02 để so sánh việc một cửa hàng không xem được dữ liệu riêng của CH01.
+Tài khoản quản lý cửa hàng CH02 và CH03 là ch02 và ch03, cùng mật khẩu Ch@123. Nhân viên CH01 thứ hai là nv02 với mật khẩu Nv@123. Có thể dùng ch02 để so sánh việc một cửa hàng không xem được dữ liệu riêng của CH01. **CH03 được gắn với kho KHO_2** — mọi đề nghị và hàng trả của CH03 đi qua kho này thay vì KHO_TT.
 
 ## 3. Chuẩn bị trước khi trình bày
 
@@ -53,7 +54,7 @@ Seed có sẵn nhóm hàng, sản phẩm, người dùng, phiếu nhập, đề 
 **Đăng xuất, đăng nhập** khohang / Kho@123.
 
 1. Mở **Nhập kho** rồi chọn **Tạo phiếu nhập**.
-2. Chọn kho trung tâm, thêm sản phẩm SP010 — Kẹo dẻo Haribo 80g, đơn vị Thùng, số lượng 1. Ghi chú DEMO nhập kho.
+2. Chọn kho nhập (KHO_TT — kho trung tâm), thêm sản phẩm SP010 — Kẹo dẻo Haribo 80g, đơn vị Thùng, số lượng 1. Ghi chú DEMO nhập kho.
 3. Tiếp tục tới màn xem trước. Chỉ số quy đổi 1 Thùng = 24 Gói, sau đó xác nhận tạo phiếu.
 4. Mở **Tồn kho** hoặc chi tiết phiếu nhập để chỉ mã phiếu, dòng hàng và biến động tồn kho.
 
@@ -155,7 +156,20 @@ Seed có sẵn nhóm hàng, sản phẩm, người dùng, phiếu nhập, đề 
 3. Chọn **Kho xác nhận đã nhận**, nhập số thực nhận 1 Gói và xác nhận.
 4. Mở tồn kho kho trung tâm hoặc lịch sử giao dịch để thấy số thực nhận được cộng về kho.
 
-### Bước 12 — Quản trị viên xem kết quả và phân quyền
+### Bước 12 — Demo đa kho: CH03 xin hàng từ KHO_2
+
+**Mục tiêu:** chứng minh hệ thống vận hành với **2 kho** — chứng từ cấp hàng gắn với đúng kho của từng cửa hàng và quản lý kho chỉ xử lý được chứng từ của kho mình.
+
+1. Đăng nhập **ch03 / Ch@123** (cửa hàng thuộc KHO_2). Mở **Đề nghị cấp hàng**, tạo đề nghị DEMO cho CH03 với một sản phẩm bất kỳ (ví dụ SP008, đơn vị Thùng, số lượng 1). Ghi lại mã DN....
+2. Đăng nhập **kho2 / Kho2@123**. Mở **Đề nghị cấp hàng**: danh sách **chỉ hiện đề nghị của KHO_2** (đề nghị vừa tạo của CH03 nằm trong danh sách; đề nghị của CH01 bên KHO_TT không hiện). Duyệt đề nghị → **Tạo phiếu xuất kho** → **Duyệt xuất kho**. Tồn kho trừ bên KHO_2.
+3. Đăng nhập lại **ch03**, mở phiếu xuất và **Xác nhận nhận hàng**. Tồn CH03 tăng theo số thực nhận.
+4. Vẫn tại ch03, mở **Trả hàng**, tạo phiếu trả DEMO cho sản phẩm vừa nhận. Đăng nhập **kho2** để **Duyệt** → **Kho xác nhận đã nhận**: hàng trả được cộng **trở về đúng KHO_2**, không phải KHO_TT.
+5. Đăng nhập **admin**, mở **Tổng quan**: dùng bộ lọc kho để chỉ xem số liệu của kho nào.
+6. Đối chiếu chứng từ seed sẵn của chuỗi này: đề nghị `DN20261208007` → phiếu xuất `PX20261208006` → phiếu trả `PT20261208004`, tất cả đều gắn KHO_2.
+
+**Điểm cần nói:** `warehouseId` của đề nghị lấy theo kho của cửa hàng; phiếu xuất kế thừa từ đề nghị; phiếu trả kế thừa từ phiếu xuất gốc. Quản lý kho không thể ghi chứng từ vào kho khác nơi mình được gán.
+
+### Bước 13 — Quản trị viên xem kết quả và phân quyền
 
 **Đăng xuất, đăng nhập** admin / Admin@123.
 

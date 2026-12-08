@@ -86,12 +86,22 @@ describe('Dashboard Word report export (HTTP + MySQL)', () => {
               role,
               locationId: ch01.id,
             }
-          : {
-              id: 1,
-              username: 'admin',
-              fullName: 'Quản trị / Kho',
-              role,
-            };
+            // Multi-warehouse: QL kho mô phỏng phải gắn kho đang test (closure
+            // chạy lúc request, khi warehouse đã được gán trong beforeAll).
+          : role === Role.WAREHOUSE_MANAGER
+            ? {
+                id: 2,
+                username: 'khohang',
+                fullName: 'Quản lý kho',
+                role,
+                locationId: warehouse.id,
+              }
+            : {
+                id: 1,
+                username: 'admin',
+                fullName: 'Quản trị / Kho',
+                role,
+              };
       next();
     });
     app.useGlobalGuards(module.get(RolesGuard));
@@ -116,12 +126,16 @@ describe('Dashboard Word report export (HTTP + MySQL)', () => {
       name: 'Cửa hàng 1',
       type: LocationType.STORE,
       address: '10 Nguyễn Huệ',
+      // Multi-warehouse: cửa hàng phải gắn kho phục vụ để bộ lọc theo kho
+      // (do QL kho mang locationId) vẫn thấy được doanh số của 2 cửa hàng này.
+      warehouseId: warehouse.id,
     });
     ch02 = await db.manager.save(Location, {
       code: 'CH02',
       name: 'Cửa hàng 2',
       type: LocationType.STORE,
       address: '20 Lê Lợi',
+      warehouseId: warehouse.id,
     });
 
     const category = await db.manager.save(Category, { name: 'Đồ uống' });
@@ -180,6 +194,8 @@ describe('Dashboard Word report export (HTTP + MySQL)', () => {
     const req1 = await db.manager.save(Requisition, {
       code: 'DN-12-1',
       storeId: ch01.id,
+      // Multi-warehouse: warehouseId là cột NOT NULL của đề nghị.
+      warehouseId: warehouse.id,
       createdBy: 3,
       createdAt: new Date('2026-12-02T10:00:00'),
       items: [
@@ -207,6 +223,7 @@ describe('Dashboard Word report export (HTTP + MySQL)', () => {
     const req2 = await db.manager.save(Requisition, {
       code: 'DN-12-2',
       storeId: ch02.id,
+      warehouseId: warehouse.id,
       createdBy: 1,
       createdAt: new Date('2026-12-04T10:00:00'),
       items: [
@@ -322,7 +339,7 @@ describe('Dashboard Word report export (HTTP + MySQL)', () => {
 
     const data = await dashboardService.getMonthlyReportData(
       { month: '2026-12', storeId: ch02.id },
-      { id: 2, username: 'khohang', fullName: 'Quản lý kho', role: Role.WAREHOUSE_MANAGER },
+      { id: 2, username: 'khohang', fullName: 'Quản lý kho', role: Role.WAREHOUSE_MANAGER, locationId: warehouse.id },
     );
     expect(data.isSystemWide).toBe(false);
     expect(data.summary.revenue).toBe(300000);
