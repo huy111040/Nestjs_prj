@@ -10,14 +10,16 @@
     <title>Danh mục · ERP Tạp hoá</title>
     <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
     <link rel="stylesheet" href="/assets/css/main.css" />
+    <link rel="stylesheet" href="/assets/css/components.css" />
     <script src="/assets/js/boot.js"></script>
   </head>
   <body data-page="catalogs">
+    <a class="visually-hidden-focusable" href="#main-content">Bỏ qua đến nội dung chính</a>
     <aside class="erp-sidebar" id="erp-sidebar"></aside>
     <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
     <div class="erp-main">
       <header class="erp-topbar" id="erp-topbar"></header>
-      <main class="erp-content">
+      <main class="erp-content" id="main-content">
         <div class="erp-page-header">
           <div>
             <h1>Quản trị danh mục</h1>
@@ -26,30 +28,36 @@
         </div>
 
         <div class="erp-card">
-          <ul class="nav nav-tabs" id="catalog-tabs" role="tablist">
+          <ul class="nav nav-tabs" id="catalog-tabs" role="tablist" aria-label="Các danh mục">
             <li class="nav-item" role="presentation">
-              <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-categories" type="button" role="tab">
+              <button class="nav-link active" id="catalog-categories-tab" data-bs-toggle="tab" data-bs-target="#tab-categories" type="button" role="tab" aria-controls="tab-categories" aria-selected="true">
                 <span data-erp-icon="folder-open"></span>Nhóm hàng
               </button>
             </li>
             <li class="nav-item" role="presentation">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-units" type="button" role="tab">
+              <button class="nav-link" id="catalog-units-tab" data-bs-toggle="tab" data-bs-target="#tab-units" type="button" role="tab" aria-controls="tab-units" aria-selected="false">
                 <span data-erp-icon="scale"></span>Đơn vị tính
               </button>
             </li>
             <li class="nav-item" role="presentation">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-locations" type="button" role="tab">
+              <button class="nav-link" id="catalog-locations-tab" data-bs-toggle="tab" data-bs-target="#tab-locations" type="button" role="tab" aria-controls="tab-locations" aria-selected="false">
                 <span data-erp-icon="warehouse"></span>Kho &amp; cửa hàng
+              </button>
+            </li>
+            <li class="nav-item d-none" id="catalog-rules-nav" role="presentation">
+              <button class="nav-link" id="catalog-rules-tab" data-bs-toggle="tab" data-bs-target="#tab-rules" type="button" role="tab" aria-controls="tab-rules" aria-selected="false">
+                <span data-erp-icon="warehouse"></span>Quy tắc phục vụ
               </button>
             </li>
           </ul>
 
           <div class="tab-content">
-            <div class="tab-pane fade show active" id="tab-categories" role="tabpanel">
+            <div class="tab-pane fade show active" id="tab-categories" role="tabpanel" aria-labelledby="catalog-categories-tab" tabindex="0">
               <div class="erp-toolbar">
                 <div class="erp-search flex-grow-1">
                   <span data-erp-icon="search"></span>
-                  <input class="form-control" id="category-search" placeholder="Tìm nhóm hàng…" />
+                  <label class="visually-hidden" for="category-search">Tìm nhóm hàng</label>
+                  <input class="form-control" id="category-search" type="search" placeholder="Tìm nhóm hàng…" />
                 </div>
                 <button class="btn btn-primary d-none" id="category-create" type="button">
                   <span data-erp-icon="plus"></span>Thêm nhóm hàng
@@ -73,11 +81,12 @@
               <div class="erp-pagination" id="category-pagination"></div>
             </div>
 
-            <div class="tab-pane fade" id="tab-units" role="tabpanel">
+            <div class="tab-pane fade" id="tab-units" role="tabpanel" aria-labelledby="catalog-units-tab" tabindex="0">
               <div class="erp-toolbar">
                 <div class="erp-search flex-grow-1">
                   <span data-erp-icon="search"></span>
-                  <input class="form-control" id="unit-search" placeholder="Tìm đơn vị tính…" />
+                  <label class="visually-hidden" for="unit-search">Tìm đơn vị tính</label>
+                  <input class="form-control" id="unit-search" type="search" placeholder="Tìm đơn vị tính…" />
                 </div>
                 <button class="btn btn-primary d-none" id="unit-create" type="button">
                   <span data-erp-icon="plus"></span>Thêm đơn vị tính
@@ -101,12 +110,14 @@
               <div class="erp-pagination" id="unit-pagination"></div>
             </div>
 
-            <div class="tab-pane fade" id="tab-locations" role="tabpanel">
+            <div class="tab-pane fade" id="tab-locations" role="tabpanel" aria-labelledby="catalog-locations-tab" tabindex="0">
               <div class="erp-toolbar">
                 <div class="erp-search flex-grow-1">
                   <span data-erp-icon="search"></span>
-                  <input class="form-control" id="location-search" placeholder="Tìm kho/cửa hàng…" />
+                  <label class="visually-hidden" for="location-search">Tìm kho hoặc cửa hàng</label>
+                  <input class="form-control" id="location-search" type="search" placeholder="Tìm kho/cửa hàng…" />
                 </div>
+                <label class="visually-hidden" for="location-type">Lọc theo loại địa điểm</label>
                 <select class="form-select" id="location-type" style="max-width: 180px">
                   <option value="">Tất cả loại</option>
                   <option value="WAREHOUSE">Kho</option>
@@ -123,6 +134,7 @@
                       <th>Mã</th>
                       <th>Tên</th>
                       <th>Loại</th>
+                      <th>Kho phục vụ</th>
                       <th>Địa chỉ</th>
                       <th>Điện thoại</th>
                       <th>Trạng thái</th>
@@ -130,11 +142,38 @@
                     </tr>
                   </thead>
                   <tbody id="location-rows">
-                    <tr><td colspan="7"><div class="erp-loading"><span>Đang tải…</span></div></td></tr>
+                    <tr><td colspan="8"><div class="erp-loading"><span>Đang tải…</span></div></td></tr>
                   </tbody>
                 </table>
               </div>
               <div class="erp-pagination" id="location-pagination"></div>
+            </div>
+
+            <div class="tab-pane fade" id="tab-rules" role="tabpanel" aria-labelledby="catalog-rules-tab" tabindex="0">
+              <div class="erp-toolbar">
+                <p class="text-muted mb-0 flex-grow-1">Kho phục vụ được chọn theo rule đang hiệu lực (ưu tiên cao nhất); nếu không có thì dùng locations.warehouse_id.</p>
+                <button class="btn btn-primary d-none" id="rule-create" type="button">
+                  <span data-erp-icon="plus"></span>Thêm quy tắc
+                </button>
+              </div>
+              <div class="erp-table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Cửa hàng</th>
+                      <th>Kho phục vụ</th>
+                      <th>Ưu tiên</th>
+                      <th>Hiệu lực</th>
+                      <th>Trạng thái</th>
+                      <th class="text-end" id="rule-action-head">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rule-rows">
+                    <tr><td colspan="6"><div class="erp-loading"><span>Đang tải…</span></div></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="erp-pagination" id="rule-pagination"></div>
             </div>
           </div>
         </div>
@@ -142,13 +181,13 @@
     </div>
 
     <!-- Modal nhóm hàng -->
-    <div class="modal fade" id="category-modal" tabindex="-1">
+    <div class="modal fade" id="category-modal" tabindex="-1" aria-labelledby="category-modal-title">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
           <form id="category-form">
             <input type="hidden" name="id" />
             <div class="modal-header">
-              <h5 class="modal-title"><span data-erp-icon="folder-open"></span>Nhóm hàng</h5>
+              <h5 class="modal-title" id="category-modal-title"><span data-erp-icon="folder-open"></span>Nhóm hàng</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
@@ -171,13 +210,13 @@
     </div>
 
     <!-- Modal đơn vị tính -->
-    <div class="modal fade" id="unit-modal" tabindex="-1">
+    <div class="modal fade" id="unit-modal" tabindex="-1" aria-labelledby="unit-modal-title">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
           <form id="unit-form">
             <input type="hidden" name="id" />
             <div class="modal-header">
-              <h5 class="modal-title"><span data-erp-icon="scale"></span>Đơn vị tính</h5>
+              <h5 class="modal-title" id="unit-modal-title"><span data-erp-icon="scale"></span>Đơn vị tính</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
@@ -194,13 +233,13 @@
     </div>
 
     <!-- Modal kho/cửa hàng -->
-    <div class="modal fade" id="location-modal" tabindex="-1">
+    <div class="modal fade" id="location-modal" tabindex="-1" aria-labelledby="location-modal-title">
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
           <form id="location-form">
             <input type="hidden" name="id" />
             <div class="modal-header">
-              <h5 class="modal-title"><span data-erp-icon="warehouse"></span>Kho / cửa hàng</h5>
+              <h5 class="modal-title" id="location-modal-title"><span data-erp-icon="warehouse"></span>Kho / cửa hàng</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
@@ -220,6 +259,13 @@
                     <option value="STORE">Cửa hàng</option>
                   </select>
                 </div>
+                <div class="col-md-4" id="location-warehouse-wrap">
+                  <label class="form-label" for="location-warehouse">Kho phục vụ</label>
+                  <select class="form-select" id="location-warehouse" name="warehouseId">
+                    <option value="">— Chưa gán —</option>
+                  </select>
+                  <div class="form-text">Chỉ áp dụng cho cửa hàng (multi-warehouse).</div>
+                </div>
                 <div class="col-md-4">
                   <label class="form-label" for="location-phone">Điện thoại</label>
                   <input class="form-control" id="location-phone" name="phone" maxlength="20" />
@@ -233,6 +279,59 @@
                 <div class="col-12">
                   <label class="form-label" for="location-address">Địa chỉ</label>
                   <input class="form-control" id="location-address" name="address" maxlength="255" />
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-light" type="button" data-bs-dismiss="modal">Huỷ</button>
+              <button class="btn btn-primary" type="submit"><span data-erp-icon="check"></span>Lưu</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal quy tắc phục vụ (chỉ ADMIN) -->
+    <div class="modal fade" id="rule-modal" tabindex="-1" aria-labelledby="rule-modal-title">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <form id="rule-form">
+            <input type="hidden" name="id" />
+            <div class="modal-header">
+              <h5 class="modal-title" id="rule-modal-title"><span data-erp-icon="warehouse"></span>Quy tắc phục vụ</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label" for="rule-store">Cửa hàng *</label>
+                  <select class="form-select" id="rule-store" name="storeId" required><option value="">Chọn cửa hàng</option></select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="rule-warehouse">Kho phục vụ *</label>
+                  <select class="form-select" id="rule-warehouse" name="warehouseId" required><option value="">Chọn kho</option></select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="rule-priority">Ưu tiên</label>
+                  <input class="form-control" id="rule-priority" name="priority" type="number" min="0" value="0" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="rule-valid-from">Có hiệu lực từ</label>
+                  <input class="form-control" id="rule-valid-from" name="validFrom" type="datetime-local" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="rule-valid-to">Có hiệu lực đến</label>
+                  <input class="form-control" id="rule-valid-to" name="validTo" type="datetime-local" />
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="rule-note">Ghi chú</label>
+                  <input class="form-control" id="rule-note" name="note" maxlength="255" />
+                </div>
+                <div class="col-12 d-flex align-items-end">
+                  <div class="form-check mb-2">
+                    <input class="form-check-input" id="rule-active" name="isActive" type="checkbox" checked />
+                    <label class="form-check-label" for="rule-active">Đang áp dụng</label>
+                  </div>
                 </div>
               </div>
             </div>

@@ -1,5 +1,6 @@
 /**
- * Bộ lọc kho/cửa hàng: tìm theo mã/tên, lọc theo loại và trạng thái hoạt động.
+ * Bộ lọc kho/cửa hàng: tìm theo mã/tên, lọc theo loại, trạng thái hoạt động
+ * và kho phục vụ (warehouseId — dùng cho multi-warehouse).
  */
 
 import { Transform, Type } from 'class-transformer';
@@ -22,6 +23,12 @@ export class QueryLocationsDto {
   @IsOptional()
   @IsEnum(LocationType)
   type?: LocationType;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  warehouseId?: number;
 
   @IsOptional()
   @Transform(({ value }) => {

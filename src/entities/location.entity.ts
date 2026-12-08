@@ -9,6 +9,8 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -29,6 +31,18 @@ export class Location {
 
   @Column({ type: 'enum', enum: LocationType })
   type: LocationType;
+
+  /**
+   * Kho phục vụ — CHỈ có nghĩa với location type = STORE (multi-warehouse).
+   * Stores trỏ tới một kho WAREHOUSE; kho thì cột này luôn null.
+   * Xoá kho sẽ tự SET NULL cửa hàng gắn kho đó (FK ON DELETE SET NULL).
+   */
+  @ManyToOne(() => Location, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'warehouse_id' })
+  warehouse?: Location | null;
+
+  @Column({ name: 'warehouse_id', type: 'int', nullable: true })
+  warehouseId?: number | null;
 
   @Column({ nullable: true, length: 255 })
   address?: string;

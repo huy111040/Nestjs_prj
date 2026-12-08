@@ -1,0 +1,173 @@
+- generic [ref=f7e1]:
+  - complementary [ref=f7e2]:
+    - generic [ref=f7e3]:
+      - generic [ref=f7e8]:
+        - text: ERP Tạp hoá
+        - generic [ref=f7e9]: Kho & cửa hàng
+      - button "Thu gọn thanh điều hướng" [ref=f7e10] [cursor=pointer]
+    - navigation [ref=f7e14]:
+      - link "Tổng quan" [ref=f7e15] [cursor=pointer]:
+        - /url: /dashboard
+      - generic [ref=f7e23]: Danh mục
+      - link "Nhóm hàng & ĐVT" [ref=f7e24] [cursor=pointer]:
+        - /url: /catalogs
+      - link "Sản phẩm" [ref=f7e29] [cursor=pointer]:
+        - /url: /products
+      - generic [ref=f7e36]: Nghiệp vụ
+      - link "Tồn kho" [ref=f7e37] [cursor=pointer]:
+        - /url: /inventories
+      - link "Đề nghị cấp hàng" [ref=f7e49] [cursor=pointer]:
+        - /url: /requisitions
+      - link "Phiếu xuất kho" [ref=f7e55] [cursor=pointer]:
+        - /url: /deliveries
+      - link "Trả hàng" [ref=f7e61] [cursor=pointer]:
+        - /url: /returns
+      - link "Bán hàng" [ref=f7e67] [cursor=pointer]:
+        - /url: /sales
+      - generic [ref=f7e74]: Báo cáo
+    - generic [ref=f7e75]:
+      - generic [ref=f7e83]:
+        - strong [ref=f7e84]: Cửa hàng Tạp hoá 1
+        - generic [ref=f7e85]: Mã địa điểm CH01
+      - generic [ref=f7e86]: Cửa hàng đang hoạt động
+  - generic [ref=f7e88]:
+    - banner [ref=f7e89]:
+      - button "Mở menu" [ref=f7e90] [cursor=pointer]
+      - generic [ref=f7e92]:
+        - generic [ref=f7e93]:
+          - generic [ref=f7e99]: CH01
+          - generic [ref=f7e100]: /Đề nghị cấp hàng
+        - heading "Đề nghị cấp hàng" [level=2] [ref=f7e101]
+      - button "Mở menu tài khoản" [ref=f7e104] [cursor=pointer]:
+        - generic [ref=f7e105]: H1
+        - generic [ref=f7e106]:
+          - generic [ref=f7e107]: Quản lý cửa hàng 1
+          - generic [ref=f7e108]: Quản lý cửa hàng · Cửa hàng Tạp hoá 1
+    - main [ref=f7e111]:
+      - generic [ref=f7e112]:
+        - generic [ref=f7e113]:
+          - heading "Đề nghị cấp hàng" [level=1] [ref=f7e114]
+          - paragraph [ref=f7e115]: Cửa hàng tạo yêu cầu; kho/admin duyệt hoặc từ chối.
+        - button "Tạo đề nghị" [ref=f7e117] [cursor=pointer]
+      - generic [ref=f7e120]:
+        - generic [ref=f7e121]:
+          - textbox "Tìm mã phiếu hoặc ghi chú…" [ref=f7e123]
+          - combobox [ref=f7e124] [cursor=pointer]:
+            - option "Tất cả trạng thái" [selected]
+            - option "Chờ duyệt"
+            - option "Đã duyệt"
+            - option "Đã tạo phiếu xuất"
+            - option "Từ chối"
+            - option "Đã cấp đủ"
+            - option "Đã huỷ"
+        - table [ref=f7e126]:
+          - rowgroup [ref=f7e127]:
+            - row [ref=f7e128]:
+              - columnheader "Mã phiếu" [ref=f7e129]
+              - columnheader "Cửa hàng" [ref=f7e130]
+              - columnheader "Trạng thái" [ref=f7e131]
+              - columnheader "Số dòng" [ref=f7e132]
+              - columnheader "Ghi chú" [ref=f7e133]
+              - columnheader "Ngày tạo" [ref=f7e134]
+              - columnheader "Thao tác" [ref=f7e135]
+          - rowgroup [ref=f7e136]:
+            - row [ref=f7e137]:
+              - cell [ref=f7e138]:
+                - code [ref=f7e139]: DN20261126001
+              - cell "Cửa hàng Tạp hoá 1" [ref=f7e140]
+              - cell "Đã cấp đủ" [ref=f7e141]
+              - cell "1 dòng" [ref=f7e144]
+              - cell "—" [ref=f7e145]
+              - cell "15:53 26/11/2026" [ref=f7e146]
+              - cell [ref=f7e147]:
+                - button "Chi tiết" [ref=f7e148] [cursor=pointer]
+            - row [ref=f7e149]:
+              - cell [ref=f7e150]:
+                - code [ref=f7e151]: DN20261124004
+              - cell "Cửa hàng Tạp hoá 1" [ref=f7e152]
+              - cell "Đã cấp đủ" [ref=f7e153]
+              - cell "2 dòng" [ref=f7e156]
+              - cell "Bổ sung gạo và bánh cho cửa hàng" [ref=f7e157]
+              - cell "22:30 24/11/2026" [ref=f7e158]
+              - cell [ref=f7e159]:
+                - button "Chi tiết" [ref=f7e160] [cursor=pointer]
+            - row [ref=f7e161]:
+              - cell [ref=f7e162]:
+                - code [ref=f7e163]: DN20261124001
+              - cell "Cửa hàng Tạp hoá 1" [ref=f7e164]
+              - cell "Đã cấp đủ" [ref=f7e165]
+              - cell "2 dòng" [ref=f7e168]
+              - cell "Bổ sung hàng cho cuối tuần" [ref=f7e169]
+              - cell "22:30 24/11/2026" [ref=f7e170]
+              - cell [ref=f7e171]:
+                - button "Chi tiết" [ref=f7e172] [cursor=pointer]
+        - generic [ref=f7e173]:
+          - generic [ref=f7e174]:
+            - text: Tổng
+            - strong [ref=f7e175]: "3"
+            - text: bản ghi · trang 1/1
+          - list [ref=f7e176]:
+            - listitem [ref=f7e177]:
+              - button "Trang trước"
+            - listitem [ref=f7e178]:
+              - button "1" [ref=f7e179] [cursor=pointer]
+            - listitem [ref=f7e180]:
+              - button "Trang sau"
+  - dialog [active] [ref=f7e181]:
+    - generic [ref=f7e183]:
+      - generic [ref=f7e184]:
+        - heading "Tạo đề nghị cấp hàng" [level=5] [ref=f7e185]
+        - button "Đóng" [ref=f7e190] [cursor=pointer]
+      - generic [ref=f7e191]:
+        - generic [ref=f7e192]:
+          - generic [ref=f7e193]: Ghi chú
+          - textbox [ref=f7e194]
+        - generic [ref=f7e195]:
+          - strong [ref=f7e196]: Dòng hàng
+          - button "Thêm dòng" [ref=f7e197] [cursor=pointer]
+        - generic [ref=f7e201]:
+          - generic [ref=f7e202]:
+            - generic [ref=f7e203]: Sản phẩm
+            - combobox [ref=f7e204] [cursor=pointer]:
+              - option "Chọn sản phẩm" [selected]
+              - option "SP030 — Sữa Milo hộp"
+              - option "SP029 — Xúc xích Vissan"
+              - option "SP028 — Mì Hảo Hảo tôm chua cay"
+              - option "SP027 — Thước kẻ 30cm"
+              - option "SP026 — Gôm tẩy"
+              - option "SP025 — Băng keo trong"
+              - option "SP024 — Kéo văn phòng"
+              - option "SP023 — Vở 200 trang"
+              - option "SP022 — Bút chì 2B"
+              - option "SP021 — Bút bi Thiên Long TL-027"
+              - option "SP020 — Khăn giấy"
+              - option "SP019 — Giấy vệ sinh 10 cuộn"
+              - option "SP018 — Nước rửa chén Sunlight 750ml"
+              - option "SP017 — Bột giặt Omo 3kg"
+              - option "SP016 — Đường trắng 1kg"
+              - option "SP015 — Muối i-ốt 1kg"
+              - option "SP014 — Gạo ST25"
+              - option "SP013 — Bánh mì sandwich"
+              - option "SP012 — Socola KitKat"
+              - option "SP011 — Snack Oishi 40g"
+              - option "SP010 — Kẹo dẻo Haribo 80g"
+              - option "SP009 — Bánh quy Oreo 133g"
+              - option "SP008 — Dầu ăn Tường An 1L"
+              - option "SP007 — Nước mắm Nam Ngư 500ml"
+              - option "SP006 — Sữa tươi Vinamilk 1L"
+              - option "SP005 — Cà phê lon Birdy 170ml"
+              - option "SP004 — Trà xanh Không Độ 500ml"
+              - option "SP003 — Nước suối Aquafina 500ml"
+              - option "SP002 — Nước ngọt Pepsi lon 330ml"
+              - option "SP001 — Nước ngọt Coca-Cola lon 330ml"
+          - generic [ref=f7e205]:
+            - generic [ref=f7e206]: ĐVT
+            - combobox [ref=f7e207] [cursor=pointer]:
+              - option "Chọn sản phẩm trước" [selected]
+          - generic [ref=f7e208]:
+            - generic [ref=f7e209]: Số lượng
+            - spinbutton [ref=f7e210]: "1"
+          - button "×" [ref=f7e211] [cursor=pointer]
+      - generic [ref=f7e212]:
+        - button "Huỷ" [ref=f7e213] [cursor=pointer]
+        - button "Tạo đề nghị" [ref=f7e214] [cursor=pointer]

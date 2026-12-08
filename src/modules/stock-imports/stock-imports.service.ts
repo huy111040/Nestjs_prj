@@ -3,15 +3,15 @@
  * bản, sinh mã PN + ngày và cộng tồn kho kèm ghi thẻ kho trong một transaction.
  */
 
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Like, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { InventoryTransactionType } from '../../common/enums/inventory-transaction-type.enum';
+import { createIdempotently } from '../../common/idempotency/idempotency.service';
 import { LocationType } from '../../common/enums/location-type.enum';
+import { Role } from '../../common/enums/role.enum';
+import { AuthUser } from '../../decorators/current-user.decorator';
+import { generateDocumentCode } from '../../common/utils/document-code';
 import { toBaseQuantity } from '../../common/utils/unit-conversion';
 import { Location } from '../../entities/location.entity';
 import { ProductUnit } from '../../entities/product-unit.entity';
@@ -19,6 +19,7 @@ import { Product } from '../../entities/product.entity';
 import { StockImportItem } from '../../entities/stock-import-item.entity';
 import { StockImport } from '../../entities/stock-import.entity';
 import { InventoriesService } from '../inventories/inventories.service';
+import { EventsService } from '../events/events.service';
 import { CreateStockImportDto } from './dto/create-stock-import.dto';
 import { QueryStockImportsDto } from './dto/query-stock-imports.dto';
 
@@ -37,11 +38,21 @@ export class StockImportsService {
     private readonly locationRepository: Repository<Location>,
     private readonly inventoriesService: InventoriesService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly eventsService?: EventsService,
   ) {}
 
-  async findAll(query: QueryStockImportsDto) {
+  async findAll(query: QueryStockImportsDto, user?: AuthUser) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+
+    // QL kho chỉ xem được phiếu nhập của kho mình quản lý (multi-warehouse).
+    let locationId = query.locationId;
+    if (user?.role === Role.WAREHOUSE_MANAGER) {
+      if (!user.locationId) {
+        throw new ForbiddenException('Tài khoản chưa được gán kho');
+      }
+      locationId = user.locationId;
+    }
 
     const qb = this.importRepository
       .createQueryBuilder('import')
@@ -53,10 +64,9 @@ export class StockImportsService {
       .skip((page - 1) * limit)
       .take(limit);
 
-    if (query.locationId) {
-      qb.andWhere('import.locationId = :locationId', {
-        locationId: query.locationId,
-      });
+    if (locationId) {
+      // Dùng biến cục bộ (đã ép về kho của WM), không dùng query.locationId.
+      qb.andWhere('import.locationId = :locationId', { locationId });
     }
     if (query.search) {
       qb.andWhere('(import.code LIKE :search OR import.note LIKE :search)', {
@@ -91,7 +101,8 @@ export class StockImportsService {
     return stockImport;
   }
 
-  async create(dto: CreateStockImportDto, userId: number) {
+  async create(dto: CreateStockImportDto, user: AuthUser, idempotencyKey?: string) {
+    const userId = user.id;
     const location = await this.locationRepository.findOne({
       where: { id: dto.locationId },
     });
@@ -99,13 +110,31 @@ export class StockImportsService {
       throw new BadRequestException('Kho không tồn tại');
     }
     if (location.type !== LocationType.WAREHOUSE) {
-      throw new BadRequestException('Chỉ được nhập kho vào kho trung tâm');
+      throw new BadRequestException('Chỉ được nhập hàng vào kho');
+    }
+    // Không cho nhập kho vào kho đã ngừng hoạt động (ADMIN cũng bị chặn).
+    if (!location.isActive) {
+      throw new BadRequestException('Kho không còn hoạt động');
+    }
+    // QL kho chỉ nhập được vào kho của mình (multi-warehouse — phương án B).
+    if (user.role === Role.WAREHOUSE_MANAGER) {
+      if (!user.locationId) {
+        throw new ForbiddenException('Tài khoản chưa được gán kho');
+      }
+      if (user.locationId !== dto.locationId) {
+        throw new ForbiddenException('Bạn chỉ có thể nhập kho vào kho được giao');
+      }
     }
 
     const preparedItems = await this.prepareItems(dto);
+    let createdNow = false;
 
-    const stockImport = await this.dataSource.transaction(async (manager) => {
-      const code = await this.generateCode(manager);
+    const id = await createIdempotently(
+      this.dataSource,
+      { scope: 'stock-imports:create', actorId: userId, key: idempotencyKey, payload: dto },
+      async (manager) => {
+      createdNow = true;
+      const code = await generateDocumentCode(manager, StockImport, 'PN');
 
       const importEntity = manager.create(StockImport, {
         code,
@@ -126,7 +155,7 @@ export class StockImportsService {
       );
       await manager.save(itemEntities);
 
-      for (const item of preparedItems) {
+      for (const item of [...preparedItems].sort((a, b) => a.productId - b.productId)) {
         await this.inventoriesService.adjustStock(manager, {
           locationId: dto.locationId,
           productId: item.productId,
@@ -140,9 +169,22 @@ export class StockImportsService {
       }
 
       return importEntity;
-    });
+      },
+    );
 
-    return this.findOne(stockImport.id);
+    const stockImport = await this.findOne(id);
+    if (createdNow) {
+      this.eventsService?.emit({
+        module: 'stock-imports',
+        action: 'created',
+        id: stockImport.id,
+        code: stockImport.code,
+        storeId: stockImport.locationId,
+        storeName: stockImport.location?.name ?? null,
+        actorId: userId,
+      });
+    }
+    return stockImport;
   }
 
   private async prepareItems(dto: CreateStockImportDto) {
@@ -183,18 +225,4 @@ export class StockImportsService {
     return prepared;
   }
 
-  private async generateCode(manager: DataSource['manager']) {
-    const now = new Date();
-    const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(
-      2,
-      '0',
-    )}${String(now.getDate()).padStart(2, '0')}`;
-    const prefix = `PN${datePart}`;
-
-    const count = await manager.count(StockImport, {
-      where: { code: Like(`${prefix}%`) },
-    });
-
-    return `${prefix}${String(count + 1).padStart(3, '0')}`;
-  }
 }

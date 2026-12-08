@@ -147,15 +147,26 @@ export class InventoriesService {
    * transaction tiếp tục nếu thay đổi sẽ làm tồn kho của địa điểm bị âm.
    */
   async adjustStock(manager: EntityManager, params: AdjustStockParams) {
-    let inventory = await manager.findOne(Inventory, {
-      where: {
-        locationId: params.locationId,
-        productId: params.productId,
-      },
+    const key = { locationId: params.locationId, productId: params.productId };
+    // The unique location/product key also serializes the first receipt of a SKU.
+    await manager
+      .createQueryBuilder()
+      .insert()
+      .into(Inventory)
+      .values({ ...key, quantity: 0 })
+      .orUpdate(['location_id'], ['location_id', 'product_id'])
+      .updateEntity(false)
+      .execute();
+
+    const inventory = await manager.findOneOrFail(Inventory, {
+      where: key,
+      lock: { mode: 'pessimistic_write' },
     });
 
-    const currentQuantity = inventory ? Number(inventory.quantity) : 0;
-    const nextQuantity = currentQuantity + params.quantityChange;
+    const nextQuantity = (
+      Math.round(inventory.quantity * 1000) +
+      Math.round(params.quantityChange * 1000)
+    ) / 1000;
 
     // Không cho phép một nghiệp vụ làm tồn kho bị âm.
     if (nextQuantity < 0) {
@@ -164,16 +175,7 @@ export class InventoriesService {
       );
     }
 
-    if (!inventory) {
-      inventory = manager.create(Inventory, {
-        locationId: params.locationId,
-        productId: params.productId,
-        quantity: nextQuantity,
-      });
-    } else {
-      inventory.quantity = nextQuantity;
-    }
-
+    inventory.quantity = nextQuantity;
     await manager.save(inventory);
 
     const transaction = manager.create(InventoryTransaction, {
@@ -197,6 +199,8 @@ export class InventoriesService {
    * hàm luôn ưu tiên locationId trong hồ sơ người dùng để ngăn xem dữ liệu cửa hàng khác.
    * Nhân viên bán hàng (STORE_STAFF) cũng bị giới hạn y như vậy để chỉ tra cứu tồn
    * kho tại cửa hàng mình đang làm việc.
+   * Quản lý kho (WAREHOUSE_MANAGER) có locationId trỏ tới kho của mình sẽ bị khóa
+   * phạm vi vào đúng kho đó (multi-warehouse — phương án B).
    */
   private resolveLocationId(
     requestedLocationId: number | undefined,
@@ -207,6 +211,9 @@ export class InventoriesService {
         throw new ForbiddenException('Tài khoản chưa được gán cửa hàng');
       }
       return user.locationId;
+    }
+    if (user.role === Role.WAREHOUSE_MANAGER) {
+      return user.locationId ?? requestedLocationId;
     }
     return requestedLocationId;
   }

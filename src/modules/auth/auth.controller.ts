@@ -17,6 +17,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Request as ExpressRequest, Response } from 'express';
 import { ALL_STAFF } from '../../common/constants/role-groups';
 import { CurrentUser } from '../../decorators/current-user.decorator';
@@ -42,6 +43,8 @@ export class AuthController {
     private readonly usersService: UsersService,
   ) {}
 
+  /** Endpoint công khai — giới hạn chặt để chống brute-force mật khẩu. */
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @Public()
   @UseGuards(LocalAuthGuard)
   @Post('login')
@@ -56,6 +59,8 @@ export class AuthController {
     return result;
   }
 
+  /** Endpoint công khai — giới hạn chặt hơn mức chung. */
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
   @Public()
   @Post('refresh')
   @HttpCode(200)

@@ -17,6 +17,7 @@ import {
 } from 'typeorm';
 import { ReturnReason } from '../common/enums/return-reason.enum';
 import { ReturnStatus } from '../common/enums/return-status.enum';
+import { Delivery } from './delivery.entity';
 import { Location } from './location.entity';
 import { StockReturnItem } from './stock-return-item.entity';
 
@@ -41,6 +42,18 @@ export class StockReturn {
 
   @Column({ name: 'warehouse_id' })
   warehouseId: number;
+
+  /**
+   * Phiếu xuất gốc mà phiếu trả truy vết về — multi-warehouse.
+   * Kho nhận hàng trả = delivery.warehouseId; nullable với phiếu trả
+   * legacy tạo trước khi có truy vết (backfill best-effort trong migration).
+   */
+  @ManyToOne(() => Delivery, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'delivery_id' })
+  delivery?: Delivery | null;
+
+  @Column({ name: 'delivery_id', type: 'int', nullable: true })
+  deliveryId?: number | null;
 
   @Column({
     type: 'enum',

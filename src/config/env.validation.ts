@@ -47,6 +47,19 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   JWT_REFRESH_EXPIRES_IN?: string;
+
+  /** Danh sách origin được phép gọi API, tách bằng dấu phẩy. */
+  @IsOptional()
+  @IsString()
+  CORS_ORIGINS?: string;
+
+  @IsOptional()
+  @IsInt()
+  THROTTLE_TTL?: number;
+
+  @IsOptional()
+  @IsInt()
+  THROTTLE_LIMIT?: number;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

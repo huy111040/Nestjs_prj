@@ -3,12 +3,15 @@
  * cấu nhóm hàng xuất kho và top sản phẩm - chỉ dành cho khối văn phòng.
  */
 
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
 import { BACK_OFFICE } from '../../common/constants/role-groups';
 import { AuthUser, CurrentUser } from '../../decorators/current-user.decorator';
 import { Roles } from '../../decorators/roles.decorator';
+import { SkipTransform } from '../../decorators/skip-transform.decorator';
 import { DashboardService } from './dashboard.service';
 import {
+  ExportDashboardWordDto,
   QueryDashboardDto,
   QueryRevenueTrendDto,
   QueryTopProductsDto,
@@ -61,5 +64,26 @@ export class DashboardController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.dashboardService.topProducts(query, user);
+  }
+
+  @Get('export-word')
+  @Roles(...BACK_OFFICE)
+  @SkipTransform()
+  async exportWord(
+    @Query() query: ExportDashboardWordDto,
+    @CurrentUser() user: AuthUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { buffer, filename } = await this.dashboardService.exportWordReport(
+      query,
+      user,
+    );
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+    return new StreamableFile(buffer);
   }
 }

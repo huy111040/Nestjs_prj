@@ -20,4 +20,17 @@ export default () => ({
     refreshSecret: process.env.JWT_REFRESH_SECRET ?? 'dev_refresh_secret',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
   },
+  /**
+   * Danh sách origin được phép gọi API (CORS allowlist), tách bằng dấu phẩy.
+   * Frontend được phục vụ cùng origin nên mặc định chỉ cần chính nó.
+   */
+  corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  /** Giới hạn tần suất yêu cầu chung (số request / ttl giây). */
+  throttle: {
+    ttl: parseInt(process.env.THROTTLE_TTL ?? '60', 10),
+    limit: parseInt(process.env.THROTTLE_LIMIT ?? '100', 10),
+  },
 });

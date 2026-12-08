@@ -25,6 +25,15 @@ export class QueryRequisitionsDto {
   @IsInt()
   storeId?: number;
 
+  /**
+   * Multi-warehouse: ADMIN lọc theo kho phục vụ; QL kho bị ép theo
+   * locationId của mình ở service nên tham số này không cho ghi đè.
+   */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  warehouseId?: number;
+
   @IsOptional()
   @IsDateString()
   from?: string;

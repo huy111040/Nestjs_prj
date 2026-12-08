@@ -1,0 +1,38 @@
+- main [ref=f5e2]:
+  - region "Đăng nhập hệ thống" [ref=f5e3]:
+    - complementary [ref=f5e4]:
+      - generic [ref=f5e10]:
+        - text: ERP Tạp hoá
+        - generic [ref=f5e11]: Kho & cửa hàng
+      - generic [ref=f5e12]:
+        - generic [ref=f5e13]: Quản trị vật tư
+        - heading "Điều hành kho và chuỗi cửa hàng trên một màn hình" [level=2] [ref=f5e14]
+        - paragraph [ref=f5e15]: Cấp hàng hai chiều, tồn kho và bán hàng đồng bộ theo thời gian thực.
+      - list [ref=f5e16]:
+        - listitem [ref=f5e17]:
+          - generic [ref=f5e22]: Phân quyền kho / cửa hàng
+        - listitem [ref=f5e23]:
+          - generic [ref=f5e29]: Quy đổi ĐVT và giá riêng
+        - listitem [ref=f5e30]:
+          - generic [ref=f5e37]: Theo dõi đề nghị, phiếu xuất và trả hàng
+        - listitem [ref=f5e38]:
+          - generic [ref=f5e42]: Dashboard doanh thu theo thời gian
+      - generic [ref=f5e43]: Phiên bản đồ án · NestJS + MySQL
+    - generic [ref=f5e44]:
+      - generic [ref=f5e45]:
+        - heading "Đăng nhập hệ thống" [level=1] [ref=f5e46]
+        - paragraph [ref=f5e47]: Nhập tài khoản được cấp để tiếp tục.
+      - generic [ref=f5e48]:
+        - generic [ref=f5e49]:
+          - generic [ref=f5e50]: Tên đăng nhập
+          - textbox "Tên đăng nhập" [ref=f5e52]:
+            - /placeholder: "ví dụ: admin"
+        - generic [ref=f5e53]:
+          - generic [ref=f5e54]: Mật khẩu
+          - generic [ref=f5e55]:
+            - textbox "Mật khẩu" [ref=f5e56]:
+              - /placeholder: ••••••••
+            - button "Hiện mật khẩu" [ref=f5e57] [cursor=pointer]
+        - button "Đăng nhập" [ref=f5e62] [cursor=pointer]
+      - group [ref=f5e63]:
+        - generic "Tài khoản demo" [ref=f5e64] [cursor=pointer]

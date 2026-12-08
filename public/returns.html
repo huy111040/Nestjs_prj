@@ -10,14 +10,16 @@
     <title>Trả hàng · ERP Tạp hoá</title>
     <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css" />
     <link rel="stylesheet" href="/assets/css/main.css" />
+    <link rel="stylesheet" href="/assets/css/components.css" />
     <script src="/assets/js/boot.js"></script>
   </head>
   <body data-page="returns">
+    <a class="visually-hidden-focusable" href="#main-content">Bỏ qua đến nội dung chính</a>
     <aside class="erp-sidebar" id="erp-sidebar"></aside>
     <div class="erp-sidebar-backdrop" id="erp-backdrop"></div>
     <div class="erp-main">
       <header class="erp-topbar" id="erp-topbar"></header>
-      <main class="erp-content">
+      <main class="erp-content erp-page--operations" id="main-content">
         <div class="erp-page-header">
           <div>
             <h1>Phiếu trả hàng</h1>
@@ -34,8 +36,10 @@
           <div class="erp-toolbar">
             <div class="erp-search flex-grow-1">
               <span data-erp-icon="search"></span>
-              <input class="form-control" id="return-search" placeholder="Tìm mã phiếu hoặc ghi chú…" />
+              <label class="visually-hidden" for="return-search">Tìm phiếu trả theo mã phiếu hoặc ghi chú</label>
+              <input class="form-control" id="return-search" type="search" placeholder="Tìm mã phiếu hoặc ghi chú…" />
             </div>
+            <label class="visually-hidden" for="return-status">Lọc phiếu trả theo trạng thái</label>
             <select class="form-select" id="return-status" style="max-width: 200px">
               <option value="">Tất cả trạng thái</option>
               <option value="PENDING">Chờ duyệt</option>
@@ -53,7 +57,7 @@
                   <th>Cửa hàng</th>
                   <th>Lý do</th>
                   <th>Trạng thái</th>
-                  <th>Số dòng</th>
+                  <th>Số sản phẩm</th>
                   <th>Ngày tạo</th>
                   <th class="text-end">Thao tác</th>
                 </tr>
@@ -68,19 +72,26 @@
       </main>
     </div>
 
-    <div class="modal fade" id="return-modal" tabindex="-1">
+    <div class="modal fade" id="return-modal" tabindex="-1" aria-labelledby="return-modal-title">
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
           <form id="return-form">
             <div class="modal-header">
-              <h5 class="modal-title"><span data-erp-icon="undo"></span>Tạo phiếu trả hàng</h5>
+              <h5 class="modal-title" id="return-modal-title"><span data-erp-icon="undo"></span>Tạo phiếu trả hàng</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
               <div class="row g-3 mb-3">
-                <div class="col-md-4">
-                  <label class="form-label">Lý do *</label>
-                  <select class="form-select" name="reason" required>
+                <div class="col-md-5">
+                  <label class="form-label" for="return-delivery">Phiếu xuất gốc *</label>
+                  <select class="form-select" id="return-delivery" name="deliveryId" required>
+                    <option value="">Đang tải phiếu xuất…</option>
+                  </select>
+                  <div class="form-text">Kho nhận hàng trả được xác định theo kho của phiếu xuất này.</div>
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label" for="return-reason">Lý do *</label>
+                  <select class="form-select" id="return-reason" name="reason" required>
                     <option value="DAMAGED">Hư hỏng</option>
                     <option value="EXPIRED">Hết hạn</option>
                     <option value="WRONG_ITEM">Sai hàng</option>
@@ -88,15 +99,15 @@
                     <option value="OTHER">Khác</option>
                   </select>
                 </div>
-                <div class="col-md-8">
-                  <label class="form-label">Ghi chú</label>
-                  <input class="form-control" name="note" maxlength="255" />
+                <div class="col-md-4">
+                  <label class="form-label" for="return-note">Ghi chú</label>
+                  <input class="form-control" id="return-note" name="note" maxlength="255" />
                 </div>
               </div>
               <div class="d-flex align-items-center mb-2">
-                <strong>Dòng hàng</strong>
+                <strong>Dòng sản phẩm</strong>
                 <button class="btn btn-outline-primary btn-sm ms-auto" id="return-add-row" type="button">
-                  <span data-erp-icon="plus"></span>Thêm dòng
+                  <span data-erp-icon="plus"></span>Thêm sản phẩm
                 </button>
               </div>
               <div id="return-item-rows"></div>
@@ -110,7 +121,7 @@
       </div>
     </div>
 
-    <div class="modal fade" id="return-detail-modal" tabindex="-1">
+    <div class="modal fade" id="return-detail-modal" tabindex="-1" aria-labelledby="return-detail-title">
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
           <div class="modal-header">
@@ -119,6 +130,53 @@
           </div>
           <div class="modal-body" id="return-detail-body"></div>
           <div class="modal-footer" id="return-detail-actions"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="return-reject-modal" tabindex="-1" aria-labelledby="return-reject-title">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <form id="return-reject-form" novalidate>
+            <div class="modal-header">
+              <h5 class="modal-title" id="return-reject-title">Từ chối phiếu trả</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+              <p class="text-secondary" id="return-reject-context"></p>
+              <label class="form-label" for="return-reject-reason">Lý do từ chối <span aria-hidden="true">*</span></label>
+              <textarea class="form-control" id="return-reject-reason" name="reason" rows="4" maxlength="255" required aria-describedby="return-reject-error"></textarea>
+              <div class="invalid-feedback" id="return-reject-error"></div>
+              <div class="alert alert-danger d-none mt-3 mb-0" id="return-reject-api-error" role="alert"></div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-light" type="button" data-bs-dismiss="modal">Huỷ</button>
+              <button class="btn btn-danger" type="submit">Từ chối phiếu trả</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="return-confirm-modal" tabindex="-1" aria-labelledby="return-confirm-title">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <form id="return-confirm-form">
+            <div class="modal-header">
+              <h5 class="modal-title" id="return-confirm-title">Xác nhận thực nhận phiếu trả</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+              <p class="text-secondary small">Nhập số lượng thực nhận cho từng dòng. Giá trị hợp lệ từ 0 đến số lượng cửa hàng trả.</p>
+              <div id="return-confirm-items"></div>
+              <label class="form-label mt-3" for="return-confirm-note">Ghi chú chung</label>
+              <textarea class="form-control" id="return-confirm-note" name="note" rows="2" maxlength="255"></textarea>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-light" type="button" data-bs-dismiss="modal">Huỷ</button>
+              <button class="btn btn-primary" type="submit">Xác nhận nhận hàng</button>
+            </div>
+          </form>
         </div>
       </div>
     </div>

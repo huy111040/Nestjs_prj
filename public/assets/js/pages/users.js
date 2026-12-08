@@ -1,6 +1,6 @@
 /**
- * Trang người dùng: danh sách tài khoản, form thêm/sửa và gán cửa hàng theo vai
- * trò (ẩn ô chọn địa điểm với ADMIN).
+ * Trang người dùng: danh sách tài khoản, form thêm/sửa và gán địa điểm theo vai
+ * trò (ẩn ô chọn với ADMIN, bắt buộc chọn kho với WAREHOUSE_MANAGER).
  */
 
 import { requireAuth } from '../auth.js';
@@ -15,6 +15,7 @@ import {
   escapeHtml,
   roleBadge,
   closeModal,
+  lockSubmitForm,
   openModal,
   renderPagination,
   toast,
@@ -73,8 +74,8 @@ async function loadUsers() {
           <td>${item.location ? escapeHtml(item.location.name) : '<span class="text-secondary">—</span>'}</td>
           <td>${activeBadge(item.isActive)}</td>
           <td class="text-end">
-            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-user-edit="${item.id}" title="Sửa">${icon('pencil')}</button>
-            ${canDelete ? `<button class="btn btn-outline-danger btn-icon" type="button" data-user-delete="${item.id}" title="Xoá">${icon('trash-2')}</button>` : ''}
+            <button class="btn btn-outline-primary btn-icon me-1" type="button" data-user-edit="${item.id}" aria-label="Sửa tài khoản ${escapeHtml(item.username)}" title="Sửa">${icon('pencil')}</button>
+            ${canDelete ? `<button class="btn btn-outline-danger btn-icon" type="button" data-user-delete="${item.id}" aria-label="Xoá tài khoản ${escapeHtml(item.username)}" title="Xoá">${icon('trash-2')}</button>` : ''}
           </td>
         </tr>`;
       }).join('');
@@ -103,27 +104,44 @@ function bindRowActions(items) {
         return;
       }
       const item = items.find((entry) => entry.id === id);
-      const yes = await confirmDialog({
-        title: 'Xoá người dùng',
-        message: `Xoá tài khoản “${item?.username || ''}”? Hành động này không thể hoàn tác.`,
-        confirmText: 'Xoá',
-        variant: 'danger',
-      });
-      if (!yes) return;
+      const unlock = lockSubmitForm(button.parentElement, button);
+      if (!unlock) return;
       try {
+        const yes = await confirmDialog({
+          title: 'Xoá người dùng',
+          message: `Xoá tài khoản “${item?.username || ''}”? Hành động này không thể hoàn tác.`,
+          confirmText: 'Xoá',
+          variant: 'danger',
+        });
+        if (!yes) return;
         await api.delete(`/users/${id}`);
         toast('Đã xoá người dùng', 'success');
         await loadUsers();
       } catch (error) {
         toast(error.message, 'error');
+      } finally {
+        unlock();
       }
     });
   });
 }
 
+function setPasswordVisibility(visible) {
+  const input = document.getElementById('user-password');
+  const toggle = document.getElementById('user-password-toggle');
+  if (!input || !toggle) return;
+  input.type = visible ? 'text' : 'password';
+  toggle.innerHTML = icon(visible ? 'eye-off' : 'eye');
+  const label = visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu';
+  toggle.setAttribute('aria-label', label);
+  toggle.setAttribute('title', label);
+  toggle.setAttribute('aria-pressed', String(visible));
+}
+
 function openUserForm(item) {
   const form = document.getElementById('user-form');
   form.reset();
+  setPasswordVisibility(false);
   form.elements.id.value = '';
   form.elements.username.readOnly = false;
   form.elements.password.required = true;
@@ -148,7 +166,8 @@ function openUserForm(item) {
 }
 
 // Điều chỉnh danh sách địa điểm theo vai trò để tránh gán cửa hàng cho kho hoặc ngược lại.
-// Backend vẫn bắt buộc STORE_MANAGER và STORE_STAFF phải có cửa hàng và ADMIN không được gán địa điểm.
+// Backend vẫn bắt buộc STORE_MANAGER/STORE_STAFF phải có cửa hàng, WAREHOUSE_MANAGER
+// phải có kho (multi-warehouse) và ADMIN không được gán địa điểm.
 function syncLocationRole() {
   const role = document.getElementById('user-modal-role').value;
   const select = document.getElementById('user-location');
@@ -156,7 +175,8 @@ function syncLocationRole() {
 
   [...select.options].forEach((option) => {
     if (!option.value) {
-      option.hidden = false;
+      // WAREHOUSE_MANAGER bắt buộc chọn kho nên không được để trống.
+      option.hidden = role === 'WAREHOUSE_MANAGER';
       return;
     }
     const type = option.dataset.type;
@@ -168,15 +188,23 @@ function syncLocationRole() {
   if (role === 'ADMIN') {
     select.value = '';
     select.disabled = true;
+    select.required = false;
     hint.textContent = 'Quản trị viên không gán địa điểm.';
+  } else if (role === 'WAREHOUSE_MANAGER') {
+    select.disabled = false;
+    select.required = true;
+    hint.textContent = 'Bắt buộc chọn kho mà tài khoản sẽ quản lý.';
   } else if (role === 'STORE_MANAGER') {
     select.disabled = false;
+    select.required = true;
     hint.textContent = 'Bắt buộc chọn một cửa hàng.';
   } else if (role === 'STORE_STAFF') {
     select.disabled = false;
+    select.required = true;
     hint.textContent = 'Bắt buộc chọn cửa hàng mà nhân viên làm việc.';
   } else {
     select.disabled = false;
+    select.required = false;
     hint.textContent = 'Có thể gán kho trung tâm; bỏ trống nếu chưa xác định.';
   }
 }
@@ -184,6 +212,10 @@ function syncLocationRole() {
 function bindForm() {
   document.getElementById('user-create').addEventListener('click', () => openUserForm(null));
   document.getElementById('user-modal-role').addEventListener('change', syncLocationRole);
+  document.getElementById('user-password-toggle')?.addEventListener('click', () => {
+    const input = document.getElementById('user-password');
+    setPasswordVisibility(input?.type !== 'text');
+  });
 
   document.getElementById('user-form').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -194,11 +226,13 @@ function bindForm() {
       ? Number(form.elements.locationId.value)
       : null;
 
-    if ((role === 'STORE_MANAGER' || role === 'STORE_STAFF') && !locationId) {
+    if ((role === 'STORE_MANAGER' || role === 'STORE_STAFF' || role === 'WAREHOUSE_MANAGER') && !locationId) {
       toast(
         role === 'STORE_STAFF'
           ? 'Nhân viên cửa hàng bắt buộc được gán vào một cửa hàng'
-          : 'Quản lý cửa hàng bắt buộc được gán vào một cửa hàng',
+          : role === 'WAREHOUSE_MANAGER'
+            ? 'Quản lý kho phải được gán kho'
+            : 'Quản lý cửa hàng bắt buộc được gán vào một cửa hàng',
         'warning',
       );
       return;
@@ -218,6 +252,8 @@ function bindForm() {
       body.password = form.elements.password.value;
     }
 
+    const unlock = lockSubmitForm(form);
+    if (!unlock) return;
     try {
       if (id) await api.patch(`/users/${id}`, body);
       else await api.post('/users', body);
@@ -226,7 +262,7 @@ function bindForm() {
       await loadUsers();
     } catch (error) {
       toast(error.message, 'error');
-    }
+    } finally { unlock(); }
   });
 }
 

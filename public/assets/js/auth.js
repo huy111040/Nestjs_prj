@@ -7,6 +7,7 @@
  */
 
 import { api, redirectToLogin } from './api.js';
+import { stopDomainEvents } from './events.js';
 
 export const ROLES = {
   ADMIN: 'ADMIN',
@@ -110,6 +111,7 @@ export function homePathFor(profile) {
 }
 
 export async function logout() {
+  stopDomainEvents();
   try {
     await api.post('/auth/logout');
   } catch {

@@ -19,7 +19,13 @@ export const AppDataSource = new DataSource({
   password: process.env.DB_PASSWORD ?? '',
   database: process.env.DB_NAME ?? 'erp_taphoa',
   entities,
-  synchronize: true,
+  /**
+   * Tắt synchronize: cấu trúc DB được quản lý bằng migration.
+   * Chạy migration: npm run migration:run (xem package.json).
+   */
+  synchronize: false,
+  migrations: [__dirname + '/migrations/*.{ts,js}'],
+  migrationsTableName: 'migrations',
   charset: 'utf8mb4',
   timezone: '+07:00',
 });

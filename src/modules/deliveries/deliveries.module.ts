@@ -11,6 +11,7 @@ import { Location } from '../../entities/location.entity';
 import { ProductUnit } from '../../entities/product-unit.entity';
 import { Requisition } from '../../entities/requisition.entity';
 import { InventoriesModule } from '../inventories/inventories.module';
+import { EventsModule } from '../events/events.module';
 import { DeliveriesController } from './deliveries.controller';
 import { DeliveriesService } from './deliveries.service';
 
@@ -24,6 +25,7 @@ import { DeliveriesService } from './deliveries.service';
       ProductUnit,
     ]),
     InventoriesModule,
+    EventsModule,
   ],
   controllers: [DeliveriesController],
   providers: [DeliveriesService],

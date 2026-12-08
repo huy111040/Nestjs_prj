@@ -1,6 +1,10 @@
 /**
  * DTO tạo tài khoản: username 3-50 ký tự, mật khẩu tối thiểu 6, họ tên, vai trò
- * và cửa hàng (bắt buộc với vai trò quản lý/nhân viên cửa hàng).
+ * và địa điểm (`locationId`).
+ *
+ * `locationId` để optional ở DTO vì ràng buộc theo vai trò do service quyết
+ * định (`resolveLocation`): STORE_MANAGER/STORE_STAFF bắt buộc gán cửa hàng,
+ * WAREHOUSE_MANAGER bắt buộc gán kho (multi-warehouse), ADMIN không cần.
  */
 
 import {

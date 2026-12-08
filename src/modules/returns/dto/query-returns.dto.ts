@@ -30,6 +30,12 @@ export class QueryReturnsDto {
   @IsInt()
   storeId?: number;
 
+  /** Multi-warehouse: lọc theo kho nhận hàng trả (QL kho bị ép về kho mình). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  warehouseId?: number;
+
   @IsOptional()
   @IsDateString()
   from?: string;

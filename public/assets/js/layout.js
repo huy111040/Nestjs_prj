@@ -183,10 +183,6 @@ function renderSidebar(profile, currentPage) {
         ERP Tạp hoá
         <small>Kho &amp; cửa hàng</small>
       </div>
-      <button class="erp-sidebar__collapse" id="erp-sidebar-collapse" type="button"
-              aria-label="Thu gọn thanh điều hướng" title="Thu gọn thanh điều hướng">${icon(
-                'panel-left-close',
-              )}</button>
     </div>
     <nav class="erp-sidebar__nav">${sections}</nav>
     <div class="erp-sidebar__footer">
@@ -222,7 +218,8 @@ function renderTopbar(profile, pageMeta) {
 
   return `
     <button class="btn btn-icon erp-menu-toggle" id="erp-menu-toggle"
-            type="button" aria-label="Mở menu" title="Mở menu">${icon('menu')}</button>
+            type="button" aria-label="Mở menu" title="Mở menu"
+            aria-controls="erp-sidebar" aria-expanded="false">${icon('menu')}</button>
     <div class="erp-topbar__heading">
       <div class="erp-topbar__breadcrumb">${icon('layout-dashboard')}${breadcrumbHtml}</div>
       <h2 class="erp-topbar__title">${escapeHtml(title)}</h2>
@@ -279,20 +276,43 @@ export function mountLayout(profile, pageMeta = {}) {
 
   const toggle = document.getElementById('erp-menu-toggle');
   const backdrop = document.getElementById('erp-backdrop');
-  const closeSidebar = () => document.body.classList.remove('erp-sidebar-open');
+  const mobileDrawer = window.matchMedia('(max-width: 1023.98px)');
+  const updateToggleState = () => {
+    const collapsed = document.body.classList.contains('erp-sidebar-collapsed');
+    const open = document.body.classList.contains('erp-sidebar-open');
+    const isMobile = mobileDrawer.matches;
+    const expanded = isMobile ? open : !collapsed;
+    const label = isMobile
+      ? expanded
+        ? 'Đóng menu'
+        : 'Mở menu'
+      : expanded
+        ? 'Thu gọn thanh điều hướng'
+        : 'Mở rộng thanh điều hướng';
+    toggle?.setAttribute('aria-expanded', String(expanded));
+    toggle?.setAttribute('aria-label', label);
+    toggle?.setAttribute('title', label);
+  };
+  const focusableSidebar = () =>
+    [...(sidebar?.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])') || [])]
+      .filter((element) => !element.hasAttribute('inert'));
+  const setDrawerOpen = (open) => {
+    document.body.classList.toggle('erp-sidebar-open', open);
+    if (mobileDrawer.matches) sidebar?.toggleAttribute('inert', !open);
+    else sidebar?.removeAttribute('inert');
+    updateToggleState();
+  };
+  const closeSidebar = (restoreFocus = false) => {
+    setDrawerOpen(false);
+    if (restoreFocus) toggle?.focus();
+  };
+
+  setDrawerOpen(document.body.classList.contains('erp-sidebar-open'));
 
   // Ghi nhớ trạng thái sidebar trên desktop để lần sau mở trang giữ nguyên bố cục.
-  const collapseButton = document.getElementById('erp-sidebar-collapse');
   const setCollapsed = (collapsed) => {
     document.body.classList.toggle('erp-sidebar-collapsed', collapsed);
-    collapseButton?.setAttribute(
-      'aria-label',
-      collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng',
-    );
-    collapseButton?.setAttribute(
-      'title',
-      collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng',
-    );
+    updateToggleState();
   };
 
   const savedCollapsed = window.localStorage.getItem('erp-sidebar-collapsed') === '1';
@@ -306,19 +326,50 @@ export function mountLayout(profile, pageMeta = {}) {
       window.requestAnimationFrame(() => root.classList.remove('erp-boot-collapsed'));
     });
   }
-  collapseButton?.addEventListener('click', () => {
-    const collapsed = !document.body.classList.contains('erp-sidebar-collapsed');
-    setCollapsed(collapsed);
-    window.localStorage.setItem('erp-sidebar-collapsed', collapsed ? '1' : '0');
+  toggle?.addEventListener('click', () => {
+    if (!mobileDrawer.matches) {
+      const collapsed = !document.body.classList.contains('erp-sidebar-collapsed');
+      setCollapsed(collapsed);
+      window.localStorage.setItem('erp-sidebar-collapsed', collapsed ? '1' : '0');
+      return;
+    }
+
+    const open = !document.body.classList.contains('erp-sidebar-open');
+    setDrawerOpen(open);
+    if (open) focusableSidebar()[0]?.focus();
+  });
+  backdrop?.addEventListener('click', () => closeSidebar(true));
+
+  mobileDrawer.addEventListener('change', (event) => {
+    if (!event.matches) closeSidebar();
+    else setDrawerOpen(document.body.classList.contains('erp-sidebar-open'));
+    updateToggleState();
   });
 
-  toggle?.addEventListener('click', () =>
-    document.body.classList.toggle('erp-sidebar-open'),
-  );
-  backdrop?.addEventListener('click', closeSidebar);
+  document.addEventListener('keydown', (event) => {
+    if (!mobileDrawer.matches || !document.body.classList.contains('erp-sidebar-open')) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSidebar(true);
+      return;
+    }
+    if (event.key !== 'Tab') return;
 
-  document.querySelectorAll('.erp-sidebar .erp-nav-link').forEach((link) => {
-    link.addEventListener('click', closeSidebar);
+    const focusable = focusableSidebar();
+    if (!focusable.length) {
+      event.preventDefault();
+      toggle?.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !sidebar?.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !sidebar?.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
   });
 
   document.getElementById('erp-logout')?.addEventListener('click', () => {

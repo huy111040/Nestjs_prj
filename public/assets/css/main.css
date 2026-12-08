@@ -9,59 +9,13 @@
  * đổi nhận diện chỉ bằng cách sửa token.
  */
 
+@import url("./tokens.css");
+
 /* --------------------------------------------------------------------------
    Design tokens
    -------------------------------------------------------------------------- */
 
 :root {
-  --erp-primary: #0d9488;
-  --erp-primary-dark: #0f766e;
-  --erp-primary-soft: #ecfdf5;
-  --erp-primary-soft-2: #ccfbf1;
-  --erp-accent: #f59e0b;
-  --erp-danger: #e11d48;
-
-  --erp-bg: #f5f7fa;
-  --erp-surface: #ffffff;
-  --erp-surface-muted: #f8fafc;
-  --erp-surface-hover: #f1f5f9;
-  --erp-border: #e4e9f0;
-  --erp-border-strong: #d3dae4;
-  --erp-text: #0f172a;
-  --erp-text-soft: #475569;
-  --erp-muted: #64748b;
-  --erp-faint: #94a3b8;
-
-  --erp-sidebar-bg: #0b1220;
-  --erp-sidebar-hover: rgba(148, 163, 184, 0.09);
-  --erp-sidebar-text: #94a3b8;
-  --erp-sidebar-text-active: #f8fafc;
-  --erp-sidebar-border: rgba(148, 163, 184, 0.14);
-
-  --erp-sidebar-width: 264px;
-  --erp-sidebar-collapsed-width: 80px;
-  --erp-topbar-height: 66px;
-  --erp-content-max: 1560px;
-
-  --erp-radius-xs: 6px;
-  --erp-radius-sm: 8px;
-  --erp-radius: 12px;
-  --erp-radius-lg: 16px;
-  --erp-ring: 0 0 0 3px rgba(13, 148, 136, 0.16);
-
-  --erp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 1px rgba(15, 23, 42, 0.03);
-  --erp-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 12px 28px -16px rgba(15, 23, 42, 0.22);
-  --erp-shadow-lg: 0 24px 60px -24px rgba(15, 23, 42, 0.35);
-
-  --erp-font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui,
-    -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --erp-font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace,
-    monospace;
-
-  --bs-body-font-family: var(--erp-font);
-  --bs-body-color: var(--erp-text);
-  --bs-body-font-size: 0.9375rem;
-  --bs-border-color: var(--erp-border);
 }
 
 /* Trong lúc trang còn đang nạp, trạng thái sidebar đã được đặt sẵn từ <head>.
@@ -72,6 +26,7 @@ html.erp-boot-collapsed .erp-main {
 }
 
 * {
+  box-sizing: border-box;
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
 }
@@ -96,8 +51,9 @@ body {
   background-color: var(--erp-bg);
   color: var(--erp-text);
   font-family: var(--erp-font);
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   line-height: 1.5;
+  margin: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   letter-spacing: -0.003em;
@@ -210,34 +166,6 @@ a {
   text-transform: uppercase;
 }
 
-.erp-sidebar__collapse {
-  margin-left: auto;
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  border: 1px solid var(--erp-sidebar-border);
-  border-radius: var(--erp-radius-sm);
-  background: rgba(148, 163, 184, 0.06);
-  color: #94a3b8;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.erp-sidebar__collapse:hover {
-  background: rgba(20, 184, 166, 0.16);
-  border-color: rgba(20, 184, 166, 0.4);
-  color: #5eead4;
-}
-
-.erp-sidebar__collapse .erp-icon {
-  width: 0.95rem;
-  height: 0.95rem;
-  transition: transform 0.22s ease;
-}
-
 .erp-sidebar__nav {
   flex: 1;
   overflow-y: auto;
@@ -248,11 +176,11 @@ a {
 .erp-nav-section {
   margin: 1.1rem 0 0.4rem;
   padding: 0 0.7rem;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #566274;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--erp-sidebar-text);
   white-space: nowrap;
 }
 
@@ -433,22 +361,6 @@ a {
 :is(body.erp-sidebar-collapsed, html.erp-boot-collapsed) .erp-nav-section,
 :is(body.erp-sidebar-collapsed, html.erp-boot-collapsed) .erp-sidebar__footer {
   display: none;
-}
-
-:is(body.erp-sidebar-collapsed, html.erp-boot-collapsed) .erp-sidebar__collapse {
-  position: absolute;
-  right: 6px;
-  bottom: -12px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #1e293b;
-  border-color: #334155;
-  z-index: 2;
-}
-
-:is(body.erp-sidebar-collapsed, html.erp-boot-collapsed) .erp-sidebar__collapse .erp-icon {
-  transform: scaleX(-1);
 }
 
 :is(body.erp-sidebar-collapsed, html.erp-boot-collapsed) .erp-nav-link {
@@ -973,8 +885,8 @@ a {
   color: var(--erp-muted);
   font-size: 0.7rem;
   font-weight: 650;
-  letter-spacing: 0.055em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   white-space: nowrap;
   border-bottom: 1px solid var(--erp-border);
   padding-top: 0.6rem;
@@ -1178,6 +1090,24 @@ a {
 .input-group > :last-child {
   border-top-right-radius: var(--erp-radius-sm);
   border-bottom-right-radius: var(--erp-radius-sm);
+}
+
+.erp-quantity-control input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.erp-quantity-control input[type="number"]::-webkit-inner-spin-button,
+.erp-quantity-control input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.erp-quantity-control .btn {
+  min-width: 40px;
+  padding-inline: 0.65rem;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .form-check-input {
@@ -1764,7 +1694,7 @@ a {
   pointer-events: none;
 }
 
-.erp-input-icon > .form-control {
+.erp-input-icon:has(> .erp-icon, > .erp-icon-slot, > span[data-erp-icon]) > .form-control {
   padding-left: 2.4rem;
 }
 
@@ -1859,14 +1789,22 @@ details[open] > summary .erp-icon {
 
 .erp-unit-row {
   display: grid;
-  grid-template-columns: 1.1fr 0.8fr 1fr auto;
-  gap: 0.6rem;
-  align-items: end;
-  padding: 0.65rem;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(150px, 0.85fr) 44px;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.75rem;
   border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius);
   background: var(--erp-surface-muted);
   margin-bottom: 0.55rem;
+}
+
+.erp-unit-row > .btn-icon {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  align-self: end;
 }
 
 .erp-unit-row--base {
@@ -2076,7 +2014,7 @@ details[open] > summary .erp-icon {
 }
 
 .erp-menu-toggle {
-  display: none;
+  display: inline-flex;
 }
 
 .alert {
@@ -2134,18 +2072,6 @@ details[open] > summary .erp-icon {
     display: block;
   }
 
-  :is(body.erp-sidebar-collapsed, html.erp-boot-collapsed) .erp-sidebar__collapse {
-    position: static;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--erp-radius-sm);
-    background: rgba(148, 163, 184, 0.06);
-  }
-
-  :is(body.erp-sidebar-collapsed, html.erp-boot-collapsed) .erp-sidebar__collapse .erp-icon {
-    transform: none;
-  }
-
   :is(body.erp-sidebar-collapsed, html.erp-boot-collapsed) .erp-nav-link {
     justify-content: flex-start;
     padding-left: 0.7rem;
@@ -2154,10 +2080,6 @@ details[open] > summary .erp-icon {
 
   :is(body.erp-sidebar-collapsed, html.erp-boot-collapsed) .erp-nav-link::after {
     display: none;
-  }
-
-  .erp-menu-toggle {
-    display: inline-flex;
   }
 
   .erp-content {
@@ -2209,7 +2131,7 @@ details[open] > summary .erp-icon {
   }
 
   .erp-unit-row {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) 44px;
   }
 
   .erp-login__card {

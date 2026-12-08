@@ -51,6 +51,7 @@ tmp/
 public/uploads/
 
 # Local tools and temporary files
+/.codegraph/
 /.agents/
 /_tmp_assets/
 /_tmp_out/

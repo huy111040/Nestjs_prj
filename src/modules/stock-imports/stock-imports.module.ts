@@ -11,6 +11,7 @@ import { Product } from '../../entities/product.entity';
 import { StockImportItem } from '../../entities/stock-import-item.entity';
 import { StockImport } from '../../entities/stock-import.entity';
 import { InventoriesModule } from '../inventories/inventories.module';
+import { EventsModule } from '../events/events.module';
 import { StockImportsController } from './stock-imports.controller';
 import { StockImportsService } from './stock-imports.service';
 
@@ -24,6 +25,7 @@ import { StockImportsService } from './stock-imports.service';
       Location,
     ]),
     InventoriesModule,
+    EventsModule,
   ],
   controllers: [StockImportsController],
   providers: [StockImportsService],

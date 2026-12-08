@@ -1,6 +1,6 @@
 # ERP quản lý vật tư kho & cửa hàng
 
-Hệ thống ERP cho chuỗi cửa hàng tạp hoá: quản lý vật tư giữa **1 kho trung tâm** và **các cửa hàng**, gồm nhập kho, đề nghị cấp hàng, xuất kho, nhận hàng, trả hàng, bán hàng và thống kê.
+Hệ thống ERP cho chuỗi cửa hàng tạp hoá: quản lý vật tư giữa **2 kho** (kho trung tâm và kho phụ) và **các cửa hàng**, gồm nhập kho, đề nghị cấp hàng, xuất kho, nhận hàng, trả hàng, bán hàng và thống kê.
 
 > Đồ án môn học NestJS — backend REST API và giao diện HTML/CSS/JS thuần phục vụ cùng server.
 
@@ -35,7 +35,7 @@ Hệ thống ERP cho chuỗi cửa hàng tạp hoá: quản lý vật tư giữa
 - **Huỷ phiếu bán:** bắt buộc nhập lý do, hệ thống lưu người huỷ và thời điểm huỷ để phục vụ kiểm toán; hoàn tồn kho trong cùng transaction.
 - **Danh mục bán hàng:** ô chọn khi lập đơn chỉ gồm mặt hàng còn tồn tại đúng cửa hàng, kèm số lượng khả dụng theo từng ĐVT.
 - **Dashboard:** doanh thu, sản lượng bán, số phiếu chờ xử lý, tồn kho thấp; doanh thu theo cửa hàng; xu hướng doanh thu theo ngày/tháng; cơ cấu nhóm hàng xuất kho; top sản phẩm.
-- Dữ liệu mẫu: 1 kho + 3 cửa hàng, 5 nhóm hàng, 13 ĐVT, 30 SKU (62 cấu hình ĐVT), 8 tài khoản, 3 phiếu nhập, 6 đề nghị, 5 phiếu xuất, 3 phiếu trả, 6 phiếu bán.
+- Dữ liệu mẫu: 2 kho + 3 cửa hàng (CH03 thuộc kho phụ KHO_2), 5 nhóm hàng, 13 ĐVT, 30 SKU (62 cấu hình ĐVT), 9 tài khoản, 4 phiếu nhập, 7 đề nghị, 6 phiếu xuất, 4 phiếu trả, 6 phiếu bán.
 
 ## Cài đặt
 
@@ -94,7 +94,8 @@ API chạy tại: **http://localhost:3000/api**
 | Username | Password | Vai trò | Gán |
 |---|---|---|---|
 | `admin` | `Admin@123` | ADMIN | — |
-| `khohang` | `Kho@123` | WAREHOUSE_MANAGER | Kho trung tâm |
+| `khohang` | `Kho@123` | WAREHOUSE_MANAGER | Kho trung tâm (KHO_TT) |
+| `kho2` | `Kho2@123` | WAREHOUSE_MANAGER | Kho phụ (KHO_2) |
 | `ch01` | `Ch@123` | STORE_MANAGER | CH01 |
 | `ch02` | `Ch@123` | STORE_MANAGER | CH02 |
 | `ch03` | `Ch@123` | STORE_MANAGER | CH03 |

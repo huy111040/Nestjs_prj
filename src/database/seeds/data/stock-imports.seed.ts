@@ -1,9 +1,12 @@
 /**
- * Dữ liệu mẫu cho 3 phiếu nhập kho ban đầu, dùng để tạo tồn kho cho kho trung tâm.
+ * Dữ liệu mẫu cho 4 phiếu nhập kho ban đầu, dùng để tạo tồn kho cho kho trung
+ * tâm (3 phiếu) và kho phụ KHO_2 (1 phiếu).
  */
 
 export interface StockImportSeed {
   note: string;
+  /** Mã kho nhập (mặc định KHO_TT nếu bỏ trống). */
+  warehouseCode?: string;
   items: { sku: string; unit: string; quantity: number }[];
 }
 
@@ -38,6 +41,18 @@ export const stockImportSeeds: StockImportSeed[] = [
       { sku: 'SP016', unit: 'Bịch', quantity: 25 },
       { sku: 'SP023', unit: 'Lốc', quantity: 12 },
       { sku: 'SP030', unit: 'Thùng', quantity: 10 },
+    ],
+  },
+  {
+    note: 'Nhập hàng cho kho phụ Đà Nẵng',
+    warehouseCode: 'KHO_2',
+    items: [
+      { sku: 'SP005', unit: 'Lốc', quantity: 10 },
+      { sku: 'SP006', unit: 'Thùng', quantity: 5 },
+      { sku: 'SP007', unit: 'Thùng', quantity: 4 },
+      { sku: 'SP008', unit: 'Thùng', quantity: 4 },
+      { sku: 'SP010', unit: 'Thùng', quantity: 3 },
+      { sku: 'SP015', unit: 'Bịch', quantity: 5 },
     ],
   },
 ];

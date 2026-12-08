@@ -10,6 +10,15 @@ const API_BASE = '/api';
 
 let refreshPromise = null;
 
+function createIdempotencyKey() {
+  if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
 function buildUrl(path, query) {
   const url = new URL(`${API_BASE}${path}`, window.location.origin);
   if (query) {
@@ -46,7 +55,7 @@ async function parseBody(response) {
  * Chỉ một promise refresh được chia sẻ cho các request đồng thời để tránh
  * gọi refresh token nhiều lần và logout nhầm một phiên vẫn còn hiệu lực.
  */
-async function refreshSession() {
+export async function refreshSession() {
   if (!refreshPromise) {
     refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
       method: 'POST',
@@ -63,13 +72,21 @@ async function refreshSession() {
   return refreshPromise;
 }
 
-async function request(path, options = {}, allowRetry = true) {
+async function fetchWithRefresh(path, options = {}, allowRetry = true) {
   const { method = 'GET', body, query, headers, ...rest } = options;
+
+  // Mọi thao tác ghi có thể bị gửi lại khi người dùng double-click hoặc khi
+  // phiên được refresh. Giữ cùng một khoá trong lần retry 401 để backend xử lý
+  // request theo cùng một idempotency key.
+  const requestHeaders = { ...(headers || {}) };
+  if (method !== 'GET' && !path.startsWith('/auth/') && !requestHeaders['Idempotency-Key']) {
+    requestHeaders['Idempotency-Key'] = createIdempotencyKey();
+  }
 
   const init = {
     method,
     credentials: 'include',
-    headers: { ...(headers || {}) },
+    headers: requestHeaders,
     ...rest,
   };
 
@@ -83,7 +100,7 @@ async function request(path, options = {}, allowRetry = true) {
   if (response.status === 401 && allowRetry && !path.startsWith('/auth/')) {
     const refreshed = await refreshSession();
     if (refreshed) {
-      return request(path, options, false);
+      return fetchWithRefresh(path, { ...options, headers: requestHeaders }, false);
     }
     redirectToLogin();
     throw Object.assign(new Error('Phiên đăng nhập đã hết hạn'), {
@@ -91,9 +108,8 @@ async function request(path, options = {}, allowRetry = true) {
     });
   }
 
-  const payload = await parseBody(response);
-
   if (!response.ok) {
+    const payload = await parseBody(response);
     const error = new Error(
       extractMessage(payload, `Yêu cầu thất bại (${response.status})`),
     );
@@ -102,7 +118,31 @@ async function request(path, options = {}, allowRetry = true) {
     throw error;
   }
 
+  return response;
+}
+
+async function request(path, options = {}) {
+  const response = await fetchWithRefresh(path, options);
+  const payload = await parseBody(response);
   return payload?.data ?? payload;
+}
+
+function parseFilename(header, fallback) {
+  if (!header) return fallback;
+  const utfMatch = header.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utfMatch) return decodeURIComponent(utfMatch[1]);
+  const match = header.match(/filename="?([^";]+)"?/i);
+  return match?.[1] || fallback;
+}
+
+async function download(path, query, fallbackFilename = 'bao-cao.docx') {
+  const response = await fetchWithRefresh(path, { method: 'GET', query });
+  const blob = await response.blob();
+  const filename = parseFilename(
+    response.headers.get('Content-Disposition'),
+    fallbackFilename,
+  );
+  return { blob, filename };
 }
 
 export function redirectToLogin() {
@@ -120,4 +160,5 @@ export const api = {
   patch: (path, body) => request(path, { method: 'PATCH', body }),
   put: (path, body) => request(path, { method: 'PUT', body }),
   delete: (path) => request(path, { method: 'DELETE' }),
+  download,
 };

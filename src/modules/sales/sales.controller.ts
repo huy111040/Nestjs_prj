@@ -7,6 +7,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   ParseIntPipe,
   Patch,
@@ -83,8 +84,12 @@ export class SalesController {
    */
   @Post()
   @Roles(...STORE_SIDE)
-  create(@Body() dto: CreateSaleDto, @CurrentUser() user: AuthUser) {
-    return this.salesService.create(dto, user);
+  create(
+    @Body() dto: CreateSaleDto,
+    @CurrentUser() user: AuthUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.salesService.create(dto, user, idempotencyKey);
   }
 
   /**

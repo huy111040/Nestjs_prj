@@ -7,6 +7,7 @@ import { requireAuth } from '../auth.js';
 import { mountLayout } from '../layout.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
+import { formatDomainEventMessage, subscribeDomainEvents } from '../events.js';
 import {
   emptyRow,
   escapeHtml,
@@ -17,18 +18,61 @@ import {
 } from '../ui.js';
 
 const content = document.getElementById('dashboard-content');
+const monthInput = document.getElementById('dashboard-month');
+const warehouseSelect = document.getElementById('dashboard-warehouse');
+const storeSelect = document.getElementById('dashboard-store');
+const exportBtn = document.getElementById('btn-export-word');
+let profile;
 
 // Bảng màu cho biểu đồ cơ cấu nhóm hàng.
 const CHART_COLORS = ['#0d9488', '#2563eb', '#f59e0b', '#e11d48', '#7c3aed', '#0891b2'];
 
+function currentMonthValue() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function monthRange(month) {
+  const value = /^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')
+    ? month
+    : currentMonthValue();
+  const [yearStr, monthStr] = value.split('-');
+  const lastDay = new Date(Number(yearStr), Number(monthStr), 0).getDate();
+  return {
+    month: value,
+    from: `${yearStr}-${monthStr}-01`,
+    to: `${yearStr}-${monthStr}-${String(lastDay).padStart(2, '0')}`,
+  };
+}
+
+function currentFilters() {
+  const { month, from, to } = monthRange(monthInput?.value);
+  const canPickStore =
+    profile?.role === 'ADMIN' || profile?.role === 'WAREHOUSE_MANAGER';
+  const storeId = canPickStore && storeSelect?.value ? Number(storeSelect.value) : undefined;
+  // Quản lý kho luôn bị ép về kho của mình ở backend nên không cần gửi;
+  // ADMIN chọn kho từ dropdown (đề phòng chọn cả kho lẫn cửa hàng thì
+  // backend sẽ ưu tiên cửa hàng).
+  const warehouseId =
+    profile?.role === 'ADMIN' && warehouseSelect?.value
+      ? Number(warehouseSelect.value)
+      : undefined;
+  return { month, from, to, storeId, warehouseId };
+}
+
 try {
-  const profile = await requireAuth(['ADMIN', 'WAREHOUSE_MANAGER', 'STORE_MANAGER']);
+  profile = await requireAuth(['ADMIN', 'WAREHOUSE_MANAGER', 'STORE_MANAGER']);
   mountLayout(profile, {
     title: 'Tổng quan',
     breadcrumb: 'Trang chủ',
   });
 
+  if (monthInput) monthInput.value = currentMonthValue();
+  await initWarehouseFilter();
+  await initStoreFilter();
+  bindDashboardActions();
   await loadDashboard();
+  subscribeDashboardEvents();
 
   if (new URLSearchParams(window.location.search).get('forbidden') === '1') {
     toast('Bạn không có quyền truy cập trang đó', 'warning');
@@ -39,16 +83,153 @@ try {
   }
 }
 
-async function loadDashboard() {
-  showLoading(content, 'Đang tải dữ liệu tổng quan…');
+/**
+ * Dropdown lọc theo kho (STEP 9, đa kho): ADMIN chọn được; WAREHOUSE_MANAGER
+ * chỉ xem được số liệu của kho mình nên dropdown bị khoá vào đúng kho đó.
+ */
+async function initWarehouseFilter() {
+  if (!warehouseSelect) return;
+  const canPickWarehouse = profile.role === 'ADMIN' || profile.role === 'WAREHOUSE_MANAGER';
+  if (!canPickWarehouse) {
+    warehouseSelect.hidden = true;
+    warehouseSelect.value = '';
+    return;
+  }
+
+  warehouseSelect.hidden = false;
+  try {
+    const locations = await api.get('/locations', {
+      limit: 100,
+      type: 'WAREHOUSE',
+      isActive: 'true',
+    });
+    const warehouses = locations.items || [];
+    warehouseSelect.innerHTML = [
+      '<option value="">Tất cả kho</option>',
+      ...warehouses.map(
+        (warehouse) =>
+          `<option value="${warehouse.id}">${escapeHtml(warehouse.code)} — ${escapeHtml(warehouse.name)}</option>`,
+      ),
+    ].join('');
+
+    if (profile.role === 'WAREHOUSE_MANAGER') {
+      // Kho của quản lý kho là bắt buộc (backend cũng ép lại), nên khoá dropdown.
+      warehouseSelect.value = profile.locationId ? String(profile.locationId) : '';
+      warehouseSelect.disabled = true;
+    }
+  } catch (error) {
+    toast(error.message || 'Không thể tải danh sách kho', 'warning');
+  }
+}
+
+async function initStoreFilter() {
+  if (!storeSelect) return;
+  const canPickStore =
+    profile.role === 'ADMIN' || profile.role === 'WAREHOUSE_MANAGER';
+  if (!canPickStore) {
+    storeSelect.hidden = true;
+    storeSelect.value = '';
+    return;
+  }
+
+  storeSelect.hidden = false;
+  try {
+    const locations = await api.get('/locations', { limit: 100 });
+    const stores = (locations.items || []).filter((item) => item.type === 'STORE');
+    storeSelect.innerHTML = [
+      '<option value="">Tất cả cửa hàng</option>',
+      ...stores.map(
+        (store) =>
+          `<option value="${store.id}">${escapeHtml(store.code)} — ${escapeHtml(store.name)}</option>`,
+      ),
+    ].join('');
+  } catch (error) {
+    toast(error.message || 'Không thể tải danh sách cửa hàng', 'warning');
+  }
+}
+
+function bindDashboardActions() {
+  monthInput?.addEventListener('change', () => {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthInput.value)) {
+      monthInput.value = currentMonthValue();
+    }
+    loadDashboard();
+  });
+
+  warehouseSelect?.addEventListener('change', () => {
+    loadDashboard();
+  });
+
+  storeSelect?.addEventListener('change', () => {
+    loadDashboard();
+  });
+
+  exportBtn?.addEventListener('click', exportWordReport);
+}
+
+async function exportWordReport() {
+  if (!exportBtn) return;
+  const { month, storeId, warehouseId } = currentFilters();
+  const originalHtml = exportBtn.innerHTML;
+  exportBtn.disabled = true;
+  exportBtn.textContent = 'Đang xuất file…';
+
+  try {
+    const { blob, filename } = await api.download(
+      '/dashboard/export-word',
+      {
+        month,
+        ...(storeId ? { storeId } : {}),
+        ...(warehouseId ? { warehouseId } : {}),
+      },
+      `bao-cao-thong-ke-${month}.docx`,
+    );
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast(`Đã xuất báo cáo ${filename}`, 'success');
+  } catch (error) {
+    toast(error.message || 'Không thể xuất báo cáo Word', 'error');
+  } finally {
+    exportBtn.disabled = false;
+    exportBtn.innerHTML = originalHtml;
+  }
+}
+
+function subscribeDashboardEvents() {
+  subscribeDomainEvents({
+    modules: ['requisitions', 'deliveries', 'returns', 'sales', 'stock-imports'],
+    onEvents: async (events) => {
+      const notice = [...events].reverse().find((event) => event.actorId !== profile.id);
+      if (notice) toast(formatDomainEventMessage(notice), 'info', 5000);
+      await loadDashboard({ silent: true });
+    },
+  });
+}
+
+async function loadDashboard({ silent = false } = {}) {
+  if (!silent) showLoading(content, 'Đang tải dữ liệu tổng quan…');
+
+  const { from, to, storeId, warehouseId } = currentFilters();
+  const params = {
+    from,
+    to,
+    ...(storeId ? { storeId } : {}),
+    ...(warehouseId ? { warehouseId } : {}),
+  };
 
   try {
     const [summary, revenueByStore, topProducts, categoryStructure] =
       await Promise.all([
-        api.get('/dashboard/summary'),
-        api.get('/dashboard/revenue-by-store'),
-        api.get('/dashboard/top-products', { limit: 5, orderBy: 'revenue' }),
-        api.get('/dashboard/category-structure'),
+        api.get('/dashboard/summary', params),
+        api.get('/dashboard/revenue-by-store', params),
+        api.get('/dashboard/top-products', { ...params, limit: 5, orderBy: 'revenue' }),
+        api.get('/dashboard/category-structure', params),
       ]);
 
     renderSummary(summary);
@@ -56,6 +237,7 @@ async function loadDashboard() {
     renderTopProducts(topProducts);
     renderCategoryStructure(categoryStructure);
   } catch (error) {
+    if (silent) return;
     content.innerHTML = `
       <div class="alert alert-danger d-flex gap-2 align-items-start">
         ${icon('alert-triangle')}
