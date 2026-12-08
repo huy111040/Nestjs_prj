@@ -573,7 +573,7 @@ export class DashboardService {
       .leftJoin(
         'requisition.items',
         'reqItem',
-        'reqItem.productId = item.productId',
+        'reqItem.productId = item.productId AND reqItem.requisitionId = delivery.requisitionId',
       )
       .select('delivery.code', 'deliveryCode')
       .addSelect('delivery.createdAt', 'deliveryDate')
